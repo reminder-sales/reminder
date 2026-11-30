@@ -1117,6 +1117,8 @@ function openSheet(html,onReady){
   root.querySelectorAll("[data-close]").forEach(b=>b.onclick=closeSheet);
   onReady&&onReady(root.querySelector(".sheet"));
 }
+/* 新增完行程後回到客戶名單，方便接著輸入下一位 */
+function goClientList(){openClient=null;tab="clients";query="";}
 function closeSheet(){root.innerHTML=""; unlockScroll();}
 /* ---------- 使用須知 ---------- */
 const TERMS_VER=1;
@@ -1207,7 +1209,7 @@ function clientSheet(c){
         if(nx&&nx.value){bumpStage(state.clients[state.clients.length-1],bt); state.followups.push(...comboExtras(nx.value,id,nd,document.getElementById("item").value.trim()));}
         if(nx&&nx.value) state.followups.push({id:uid(),clientId:id,type:bt,date:document.getElementById("nd").value||ymd(today()),...(nx.value==="claim"?{nextCheck:ymd(addDays(parseD(document.getElementById("nd").value||ymd(today())),2)),log:[]}:{}),item:document.getElementById("item").value.trim(),premium:bt==="deal"?document.getElementById("prem").value.trim():undefined,track:bt==="meet"?document.getElementById("track").checked:undefined,...(bt==="deal"?readDealOpts("n"):{})});
       }else{Object.assign(c,data);id=c.id;}
-      save();closeSheet();openClient=id;render();toast((isNew?"已新增客戶":"已更新")+(masked?"，姓名已自動遮罩為 "+name:""));
+      save();closeSheet();if(isNew) goClientList(); else openClient=id;render();toast((isNew?"已新增客戶":"已更新")+(masked?"，姓名已自動遮罩為 "+name:""));
     };
   });
 }
@@ -1257,7 +1259,7 @@ function claimSheet(clientId){
     document.getElementById("cfm").onsubmit=e=>{e.preventDefault();
       const d=document.getElementById("cd").value; if(!d) return toast("請選擇送件日期");
       state.followups.push({id:uid(),clientId,type:"claim",date:d,item:document.getElementById("ci").value.trim(),nextCheck:ymd(addDays(parseD(d),2)),log:[]});
-      save();closeSheet();render();toast(fmt(addDays(parseD(d),2))+" 會提醒你檢查理賠進度");};
+      save();closeSheet();goClientList();render();toast(fmt(addDays(parseD(d),2))+" 會提醒你檢查理賠進度");};
   });
 }
 /* 組合選項：激發興趣＋建議書（只跑建議書追蹤）、激發興趣＋建議書＋簽約（只跑成交追蹤） */
@@ -1328,7 +1330,7 @@ function followupSheet(clientId,type){
       state.followups.push(...comboExtras(combo,clientId,d,$("fi").value.trim()));
       state.followups.push({id:uid(),clientId,type,date:d,item:$("fi").value.trim(),premium:fp?fp.value.trim():undefined,...(type==="deal"?readDealOpts("f"):{}),track:isMeet?tracking:undefined,summary:summary||undefined});
       const before=cl&&cl.stage; bumpStage(cl,type);
-      save();closeSheet();render();
+      save();closeSheet();goClientList();render();
       const what=isMeet?(tracking?"已記錄見面，並啟動追蹤":"已記錄見面")+(summary?"，重點已存進筆記":""):"已建立提醒";
       toast(cl&&cl.stage!==before?what+"，客戶升為 "+cl.stage+" 級":what);};
   });
