@@ -424,6 +424,15 @@ const STAGE_RANK={D:0,C:1,B:2,A:3}, IMPLIED={meet:"C",proposal:"B",deal:"A"};
 function bumpStage(c,type){const st=IMPLIED[type]; if(c&&st&&STAGE_RANK[st]>STAGE_RANK[c.stage||"D"]) c.stage=st;}
 function stageHTML(c){const st=c.stage||"D";return `<span class="stage" style="--sc:${STAGES[st].color}" title="${st}級：${STAGES[st].label}">${st}</span>`}
 function stagePick(id,cur){return `<div class="stagepick" id="${id}">${Object.entries(STAGES).map(([k,v])=>`<button type="button" data-stage="${k}" aria-pressed="${k===cur}" style="--sc:${v.color}"><b>${k}</b>${v.label}</button>`).join("")}</div>`}
+/* 同一位客戶之後有更進一步（或同一階段較新）的紀錄，較早的見面／建議書追蹤就停止 */
+const FLOW_RANK={meet:1,proposal:2,deal:3};
+function supersededBy(f){
+  if(!(f.type in FLOW_RANK)||f.type==="deal") return null;
+  const idx=state.followups.indexOf(f), d=f.date;
+  return state.followups.find((g,i)=>g!==f&&g.clientId===f.clientId&&(g.type in FLOW_RANK)&&!g.noTrack&&
+    (FLOW_RANK[g.type]>FLOW_RANK[f.type]||(g.type===f.type&&(g.type!=="meet"||g.track)))&&
+    (g.date>d||(g.date===d&&i>idx)))||null;
+}
 const FU_LABEL={meet:"見面",proposal:"給建議書",deal:"成交"};
 function isFollow(type){return type in FU_LABEL}
 function flow(type){const S=state.settings;
@@ -483,6 +492,7 @@ function buildTasks(){
     }
     if(f.type==="meet"&&!f.track) continue;  /* 單純見面只記錄，不啟動見面後追蹤 */
     if(f.noTrack) continue;  /* 組合選項裡較早的階段，只記錄不追蹤 */
+    if(supersededBy(f)) continue;  /* 已經進到下一個流程，原本的追蹤停止 */
     const steps=flow(f.type).filter(st=>!st.silent);
     const base=parseD(f.date);
     steps.forEach((st,i)=>{
@@ -500,7 +510,7 @@ function buildTasks(){
     if(!hasAppt) continue;
     const c=client(f.clientId); if(!c) continue;
     const doneTs=f.type==="meet"&&callStep&&!state.skipped["fu:"+f.id+":"+callStep.day]&&state.done["fu:"+f.id+":"+callStep.day];
-    if(!f.appt&&doneTs&&!state.done["ap:"+f.id]){
+    if(!f.appt&&doneTs&&!state.done["ap:"+f.id]&&!supersededBy(f)){
       const called=new Date(doneTs); called.setHours(0,0,0,0);
       let due=addDays(called,1); if(f.apptSnooze&&parseD(f.apptSnooze)>due) due=parseD(f.apptSnooze);
       out.push({key:"ap:"+f.id,type:"appt",c,due,target:due,fid:f.id,detail:fmtY(called)+" 打過電話約訪，請填入預定見面的時間"});
@@ -965,6 +975,7 @@ function renderClient(id){
       <div class="actions"><button class="btn" data-addfu="meet">＋ 剛見完客戶</button><button class="btn" data-addfu="proposal">＋ 剛給建議書</button><button class="btn" data-addfu="deal">＋ 剛成交</button><button class="btn" data-addfu="ip">＋ 興趣＋建議書</button><button class="btn" data-addfu="ipd">＋ 興趣＋建議書＋簽約</button><button class="btn" data-addfu="claim">＋ 辦理賠</button></div>
       ${fuListHTML(fus,f=>{if(f.type==="claim") return claimCardHTML(f);const steps=flow(f.type);const base=parseD(f.date);
         return `<div class="card" style="gap:8px"><div class="row1 inline" style="flex-wrap:wrap"><span class="chip" style="--tc:${TYPES[f.type].color};color:var(--tc);border-color:var(--tc)">${f.type==="meet"&&!f.track?(f.interest?"見面紀錄（有興趣）":"見面紀錄"):f.noTrack?"建議書紀錄":TYPES[f.type].label}</span><b>${esc(f.item||"")}</b>${f.type==="deal"&&(f.cases||1)>1?`<span class="ctag">${f.cases} 件</span>`:""}${f.health?`<span class="ctag" style="background:var(--warn-bg);color:var(--c-rider)">有體況</span>`:""}${f.premium?`<span class="detail">保費 ${esc(f.premium)}</span>`:""}<span style="margin-left:auto;font-family:var(--f-num);font-size:12px;color:var(--muted)">${fmtY(base)}</span></div>
+        ${(()=>{const g=supersededBy(f);return g&&!(f.type==="meet"&&!f.track)?`<div class="detail" style="font-weight:700">${fmt(parseD(g.date)).replace(/（.）/,"")} 已進到「${{meet:"見面",proposal:"建議書",deal:"成交"}[g.type]}」，這個追蹤已停止</div>`:"";})()}
         ${f.noTrack?`<div class="detail">只記錄給建議書，追蹤以成交為主</div><div class="actions"><button class="btn small danger" data-delfu="${f.id}">刪除</button></div></div>`:f.type==="meet"&&!f.track?`<div class="detail">${f.interest?"有激發興趣，":""}只記錄見面，沒有啟動追蹤</div><div class="actions"><button class="btn small" data-track="${f.id}">啟動見面後追蹤</button><button class="btn small danger" data-delfu="${f.id}">刪除</button></div></div>`:`
         <div class="steps">${steps.map(st=>{const n=st.day,k="fu:"+f.id+":"+n,dd=addDays(base,n),done=state.done[k];
           if(st.silent) return `<span class="step rest" title="${esc(st.tip||"")}">${dayLabel(n)} ${dd.getMonth()+1}/${dd.getDate()} 不傳</span>`;
