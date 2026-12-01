@@ -835,7 +835,10 @@ function renderStats(){
 }
 function renderToday(){
   const t=today(), all=buildTasks();
-  const due=all.filter(k=>k.due<=t);
+  /* 同一位客戶只顯示最早要做的那一則，其他的完成後再接著出現 */
+  const allDue=all.filter(k=>k.due<=t), seen={}, due=[];
+  for(const k of allDue){const id=k.c.id; if(id in seen) seen[id]++; else {seen[id]=0; due.push(k);}}
+  for(const k of due) k.moreLater=seen[k.c.id];
   const counts={}; for(const k of due){const g=k.type==="appt"||k.type==="visit"?"meet":k.type; counts[g]=(counts[g]||0)+1;}
   const SHORT={meet:"見面",proposal:"建議書",deal:"成交",anni:"週年",age:"跳歲",rider:"批註加費",wait:"等待期",fund:"基金進場",appt:"填時間",visit:"見面行程",claim:"理賠"};
   const sum=Object.entries(TYPES).filter(([k])=>k!=="appt"&&k!=="visit"&&counts[k]).map(([k,v])=>`<div class="sum" style="color:${v.color}"><b>${counts[k]||0}</b><span>${SHORT[k]}</span></div>`).join("");
