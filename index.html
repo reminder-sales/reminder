@@ -496,9 +496,10 @@ function buildTasks(){
   /* 打完約訪電話隔天：填預定見面時間；排好後當天提醒 */
   const callStep=S.meetSteps.find(st=>st.call);
   for(const f of state.followups){
-    if(f.type!=="meet"||!f.track) continue;
+    const hasAppt=(f.type==="meet"&&f.track)||(f.type==="proposal"&&!f.noTrack);  /* 有興趣、給了建議書都可以填下次見面 */
+    if(!hasAppt) continue;
     const c=client(f.clientId); if(!c) continue;
-    const doneTs=callStep&&!state.skipped["fu:"+f.id+":"+callStep.day]&&state.done["fu:"+f.id+":"+callStep.day];
+    const doneTs=f.type==="meet"&&callStep&&!state.skipped["fu:"+f.id+":"+callStep.day]&&state.done["fu:"+f.id+":"+callStep.day];
     if(!f.appt&&doneTs&&!state.done["ap:"+f.id]){
       const called=new Date(doneTs); called.setHours(0,0,0,0);
       let due=addDays(called,1); if(f.apptSnooze&&parseD(f.apptSnooze)>due) due=parseD(f.apptSnooze);
@@ -506,7 +507,7 @@ function buildTasks(){
     }
     if(f.appt&&!state.done["vs:"+f.id+":"+f.appt]){
       const at=new Date(f.appt), day=new Date(at); day.setHours(0,0,0,0);
-      out.push({key:"vs:"+f.id+":"+f.appt,type:"visit",c,due:day,target:day,fid:f.id,detail:"預定見面 "+fmt(day)+" "+at.toTimeString().slice(0,5)});
+      out.push({key:"vs:"+f.id+":"+f.appt,type:"visit",c,due:day,target:day,fid:f.id,detail:"下次見面 "+fmt(day)+" "+at.toTimeString().slice(0,5)+(f.type==="proposal"?" · 建議書後約訪"+(f.item?" · "+f.item:""):"")});
     }
   }
   for(const f of state.followups){
@@ -970,7 +971,7 @@ function renderClient(id){
           return `<button class="step ${state.skipped[k]?"skip":done?"done":dd<=t?"due":""}" data-toggle="${k}" title="${esc(st.title||fmtY(dd))}">${dayLabel(n)} ${dd.getMonth()+1}/${dd.getDate()}${state.skipped[k]?" 略過":""}</button>`}).join("")}</div>
         ${dealWaits(f).length?`<div class="detail">等待期</div><div class="steps">${dealWaits(f).map(st=>{const k="wt:"+f.id+":"+st.day,dd=addDays(base,st.day),done=state.done[k];
           return `<button class="step ${done?"done":dd<=t?"due":""}" data-toggle="${k}" title="${esc(st.title)}">${esc(st.title.replace("等待期結束",""))} ${fmtY(dd)}</button>`}).join("")}</div>`:""}
-        ${f.type==="meet"&&f.track?`<div class="inline"><label for="apx_${f.id}" style="font-size:13px;white-space:nowrap">預定見面</label><input type="datetime-local" id="apx_${f.id}" value="${esc(f.appt||"")}" style="flex:1;min-width:0;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:6px"><button class="btn small" data-dsave="appt:${f.id}">儲存</button>${f.appt?`<button class="btn small" data-dclear="appt:${f.id}">清除</button>`:""}</div>
+        ${(f.type==="meet"&&f.track)||(f.type==="proposal"&&!f.noTrack)?`<div class="inline"><label for="apx_${f.id}" style="font-size:13px;white-space:nowrap">下次見面</label><input type="datetime-local" id="apx_${f.id}" value="${esc(f.appt||"")}" style="flex:1;min-width:0;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:6px"><button class="btn small" data-dsave="appt:${f.id}">儲存</button>${f.appt?`<button class="btn small" data-dclear="appt:${f.id}">清除</button>`:""}</div>
           <span class="detail">${f.appt?"已排定，見面當天會提醒你":"選好時間後按「儲存」；不小心點到，不按儲存就好"}</span>`:""}
         ${f.type==="deal"?(f.rider?`<div class="inline"><label for="rdx_${f.id}" style="font-size:13px;white-space:nowrap">批註／加費可複查</label><input type="date" id="rdx_${f.id}" value="${esc(f.riderDate||"")}" style="flex:1;min-width:0;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:6px"><button class="btn small" data-dsave="rider:${f.id}">儲存</button>${f.riderDate?`<button class="btn small" data-dclear="rider:${f.id}">清除</button>`:""}<button class="btn small" data-riderdel="${f.id}">移除</button></div>
           <span class="detail">${f.riderDate?fmtY(addDays(parseD(f.riderDate),-state.settings.riderLead))+" 會提醒你進公司查詢後處理":"填了日期才會提醒"}</span>`:`<button class="btn small" data-rideradd="${f.id}" style="align-self:flex-start">＋ 有批註／加費？設定複查日</button>`):""}
@@ -1026,7 +1027,7 @@ function renderClient(id){
   view.querySelectorAll("[data-addfu]").forEach(b=>b.onclick=()=>b.dataset.addfu==="claim"?claimSheet(id):followupSheet(id,b.dataset.addfu));
   view.querySelectorAll("[data-toggle]").forEach(b=>b.onclick=()=>{const k=b.dataset.toggle;if(state.done[k]){delete state.done[k];delete state.skipped[k];}else state.done[k]=Date.now();save();renderClient(id);});
   /* 日期欄：點到不會自動存，要按「儲存」；「清除」可以回到留白 */
-  const DF={appt:["apx_","appt","見面時間"],sign:["sd_","signDate","簽收日"],rider:["rdx_","riderDate","複查日"]};
+  const DF={appt:["apx_","appt","下次見面時間"],sign:["sd_","signDate","簽收日"],rider:["rdx_","riderDate","複查日"]};
   view.querySelectorAll("[data-dsave]").forEach(b=>b.onclick=()=>{const [k,fid]=b.dataset.dsave.split(":"),[pre,field,label]=DF[k];
     const v=document.getElementById(pre+fid).value, f=state.followups.find(x=>x.id===fid);
     if(!v) return toast("還沒選日期，不用儲存");
