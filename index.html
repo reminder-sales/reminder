@@ -639,7 +639,7 @@ function taskHTML(k){
       <button class="donebtn" data-claim="wait" data-fid="${k.fid}">還在審核，兩天後再檢查</button></article>`:
     k.type==="appt"?`<div class="inline" style="flex-wrap:wrap"><input type="datetime-local" id="ap_${k.fid}" aria-label="預定見面時間" style="flex:1;min-width:180px;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:6px"><button class="btn small primary" data-apsave="${k.fid}">儲存見面時間</button></div>
     <div class="actions"><button class="btn small" data-apsnooze="${k.fid}">還沒約到，明天再提醒</button><button class="btn small" data-done="${esc(k.key)}">不用約了</button></div></article>`:
-    k.type==="visit"?`<button class="donebtn" data-done="${esc(k.key)}">✓ 已見面 <small>按這裡完成</small></button><div class="skiprow"><button class="skipbtn" data-skip="${esc(k.key)}">略過這次</button>${skipCountHTML(k.c)}</div></article>`:`
+    k.type==="visit"?`<div class="actions"><button class="btn small" data-resched="${k.fid}">客戶改時間</button></div><button class="donebtn" data-done="${esc(k.key)}">✓ 已見面 <small>按這裡完成</small></button><div class="skiprow"><button class="skipbtn" data-skip="${esc(k.key)}">略過這次</button>${skipCountHTML(k.c)}</div></article>`:`
     <div class="actions">
       ${msgs.map(m=>`<a class="btn small line" data-line="${esc(m.text)}" href="https://line.me/R/nv/chat" target="_blank" rel="noopener">${m.label?"複製「"+esc(m.label)+"」並開 LINE":"複製並開 LINE"}</a>`).join("")}
     </div>
@@ -1088,6 +1088,7 @@ function bindCommon(){
     else {f.nextCheck=ymd(addDays(t,2)); f.log.push({date:ymd(t),text:a==="docs"?"需要補文件":"還在審核"});}
     save(); setTimeout(()=>{render(); toast(a==="done"?"理賠已結案":"已記錄，"+fmt(addDays(t,2))+" 再提醒你檢查");},250);
   };});
+  view.querySelectorAll("[data-resched]").forEach(b=>b.onclick=()=>reschedSheet(b.dataset.resched));
   view.querySelectorAll("[data-apsave]").forEach(b=>b.onclick=()=>{const v=document.getElementById("ap_"+b.dataset.apsave).value;
     if(!v) return toast("請先選擇見面的日期和時間");
     const f=state.followups.find(x=>x.id===b.dataset.apsave); f.appt=v; save(); render(); toast("已記下見面時間，當天會提醒你");});
@@ -1249,6 +1250,20 @@ const CLAIM_TPL={
   docs:"{name}你好，跟你說一下理賠進度：保險公司需要補一些文件（需要補：　　），準備好跟我說，我來幫你送件。",
   done:"{name}你好，跟你報告，你的{item}已經理賠完成了，款項會匯到你指定的帳戶，入帳後再麻煩你確認一下，有任何問題隨時跟我說！"
 };
+/* 見面改時間：改了之後提醒會跟著移到新的日期 */
+function reschedSheet(fid){
+  const f=state.followups.find(x=>x.id===fid), c=client(f.clientId), old=f.appt?new Date(f.appt):null;
+  openSheet(`<h3>${esc(c.name)} 改見面時間</h3>
+    ${old?`<p class="note" style="margin:0">原本：${fmt(old)} ${old.toTimeString().slice(0,5)}</p>`:""}
+    <div class="field"><label for="rsAt">新的見面時間</label><input id="rsAt" type="datetime-local" value="${esc(f.appt||"")}"></div>
+    <div class="actions"><button class="btn danger" id="rsCancel" style="margin-right:auto">取消這次見面</button><button class="btn" data-close>返回</button><button class="btn primary" id="rsSave">儲存</button></div>`,()=>{
+    document.getElementById("rsSave").onclick=()=>{const v=document.getElementById("rsAt").value;
+      if(!v) return toast("請選擇新的見面時間");
+      if(v===f.appt){closeSheet();return;}
+      f.appt=v; save(); closeSheet(); render(); const d=new Date(v); toast("已改到 "+fmt(d)+" "+d.toTimeString().slice(0,5));};
+    document.getElementById("rsCancel").onclick=()=>{f.appt=""; save(); closeSheet(); render(); toast("已取消這次見面");};
+  });
+}
 function claimSheet(clientId){
   openSheet(`<h3>辦理賠</h3>
     <form id="cfm" style="display:flex;flex-direction:column;gap:14px">
