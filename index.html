@@ -186,6 +186,11 @@ select:disabled{opacity:.45}
 .overbox.bad .num{color:var(--c-rider)}
 .calc summary{cursor:pointer;font-size:13px;color:var(--muted);list-style:none}
 .calc summary::-webkit-details-marker{display:none}
+.newsbox>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--surface);border:1.5px solid var(--accent);border-radius:12px;padding:12px 14px}
+.newsbox>summary::-webkit-details-marker{display:none}
+.newsbox .nb-t{display:flex;flex-direction:column;font-weight:700;font-size:16px;color:var(--ink)}
+.newsbox .nb-t small{font-weight:400;font-size:12px;color:var(--muted)}
+.newsbox .nb-btn{background:var(--accent);color:var(--accent-ink);border-radius:8px;padding:6px 12px;font-size:14px;font-weight:700;white-space:nowrap}
 .saved{font-size:12px;color:var(--muted);text-align:right}
 .pcard{cursor:pointer;text-align:left;width:100%;font:inherit;color:inherit}
 .pcard .hint{font-size:12px;color:var(--muted)}
@@ -924,7 +929,7 @@ function oppMatches(o){return (o.tags||[]).length?state.clients.filter(c=>(c.tag
 let newsTopic="cancer", newsOpen=false;
 function newsHTML(){
   const items=(NEWS&&NEWS.topics&&NEWS.topics[newsTopic])||[];
-  return `<details class="section" id="newsBox" ${newsOpen?"open":""}><summary style="cursor:pointer;font-size:13px;font-weight:700;color:var(--muted);letter-spacing:.08em;display:flex;justify-content:space-between;gap:8px"><span>新聞素材 ›</span><span style="font-weight:400;letter-spacing:0">${NEWS&&NEWS.updated?"更新："+esc(NEWS.updated):"每週一更新"}</span></summary>
+  return `<details class="section newsbox" id="newsBox" ${newsOpen?"open":""}><summary><span class="nb-t">新聞素材<small>${NEWS&&NEWS.updated?"更新："+esc(NEWS.updated):"每週一更新"}</small></span><span class="nb-btn">${newsOpen?"收合 ▲":"展開 ▼"}</span></summary>
     <div class="section" style="margin-top:8px">
     <div class="seg" style="flex-wrap:wrap">${Object.entries(TOPICS).map(([k,v])=>`<button data-nt="${k}" aria-pressed="${k===newsTopic}">${v}</button>`).join("")}</div>
     ${items.length?items.map(a=>`<article class="opp"><div class="meta">${esc(a.source||"")}${a.date?" · "+esc(a.date):""}</div>
@@ -963,7 +968,7 @@ function renderOpps(){
     const text=document.getElementById("oppT").value.trim(); if(!text) return toast("請先輸入商機內容");
     state.opps.push({id:uid(),date:document.getElementById("oppD").value||ymd(t),text,tags:[...tp.querySelectorAll('[aria-pressed="true"]')].map(b=>b.dataset.tag),done:false});
     save();oppShow="open";render();toast("已記下商機");};
-  const nb=document.getElementById("newsBox"); if(nb) nb.ontoggle=()=>{newsOpen=nb.open;};
+  const nb=document.getElementById("newsBox"); if(nb) nb.ontoggle=()=>{newsOpen=nb.open; const t=nb.querySelector(".nb-btn"); if(t) t.textContent=nb.open?"收合 ▲":"展開 ▼";};
   view.querySelectorAll("[data-nt]").forEach(b=>b.onclick=()=>{newsTopic=b.dataset.nt;render();});
   view.querySelectorAll("[data-os]").forEach(b=>b.onclick=()=>{oppShow=b.dataset.os;render();});
   view.querySelectorAll("[data-odone]").forEach(b=>b.onclick=()=>{const o=state.opps.find(x=>x.id===b.dataset.odone);o.done=!o.done;save();render();});
