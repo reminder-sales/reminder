@@ -1249,11 +1249,15 @@ function clientSheet(c){
     const syncBdu=()=>{bmS.disabled=bdu.checked; if(bdu.checked) bmS.value="";};
     bdu.onchange=syncBdu; syncBdu();
     bindDealOpts("n"); bindTopicPick("ntopic");
+    const syncTopicF=()=>{const nv=document.getElementById("next"); if(!nv) return; const v=nv.value;
+      document.getElementById("topicF").hidden=!v||v==="claim"||(v==="meet"&&!document.getElementById("track").checked);};
+    if(document.getElementById("track")) document.getElementById("track").addEventListener("change",syncTopicF);
+    setTimeout(syncTopicF,0);
     const sp=document.getElementById("sp");
     const setStage=k=>sp.querySelectorAll("[data-stage]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.stage===k));
     const curStage=()=>{const b=sp.querySelector('[aria-pressed="true"]');return b?b.dataset.stage:"";};
     sp.querySelectorAll("[data-stage]").forEach(b=>b.onclick=()=>{setStage(b.dataset.stage);document.getElementById("spErr").textContent="";});
-    const nx=document.getElementById("next"); if(nx) nx.onchange=()=>{const bt=baseType(nx.value), im=IMPLIED[bt]; if(im&&(!curStage()||STAGE_RANK[im]>STAGE_RANK[curStage()])) setStage(im);document.getElementById("itemF").hidden=!nx.value;document.getElementById("ndF").hidden=!nx.value;document.getElementById("premF").hidden=bt!=="deal";document.getElementById("dealF").hidden=bt!=="deal";document.getElementById("trackF").hidden=nx.value!=="meet";document.getElementById("topicF").hidden=!nx.value||nx.value==="claim";
+    const nx=document.getElementById("next"); if(nx) nx.onchange=()=>{const bt=baseType(nx.value), im=IMPLIED[bt]; if(im&&(!curStage()||STAGE_RANK[im]>STAGE_RANK[curStage()])) setStage(im);document.getElementById("itemF").hidden=!nx.value;document.getElementById("ndF").hidden=!nx.value;document.getElementById("premF").hidden=bt!=="deal";document.getElementById("dealF").hidden=bt!=="deal";document.getElementById("trackF").hidden=nx.value!=="meet";syncTopicF();
       const cl=nx.value==="claim"; document.getElementById("ndL").textContent=cl?"送件日期":"日期"; document.getElementById("itemL").textContent=cl?"理賠項目":"商品名稱（可不填）"; document.getElementById("item").placeholder=cl?"例：住院醫療理賠":"例：醫療險";};
     const tp=document.getElementById("tp");
     const bindTags=()=>tp.querySelectorAll("[data-tag]").forEach(b=>b.onclick=()=>b.setAttribute("aria-pressed",b.getAttribute("aria-pressed")!=="true"));
@@ -1383,7 +1387,7 @@ function followupSheet(clientId,type){
         <div class="field"><label>建議加上的標籤（點一下選取／取消）</label><div class="tagpick" id="ftags"></div></div>
         <div class="field"><label for="fopp">可能的商機（可以修改，會存進商機欄）</label><textarea id="fopp" rows="2"></textarea></div>
       </div>`:""}
-      ${topicPick("ftopic","")}
+      <div id="ftopicW" ${isMeet?"hidden":""}>${topicPick("ftopic","")}</div>
       <div class="field"><label for="fi">商品名稱${isMeet?"（可不填）":""}</label><input id="fi" placeholder="例：實支實付醫療險"></div>
       ${type==="deal"?`<div class="field"><label for="fp">保費</label><input id="fp" placeholder="例：年繳 36,000 元"></div>`:""}
       ${isMeet?"":`<div class="field"><label for="fd">日期</label><input id="fd" type="date" value="${ymd(today())}"></div>`}
@@ -1392,6 +1396,7 @@ function followupSheet(clientId,type){
       <div class="actions"><button type="button" class="btn" data-close>取消</button><button class="btn primary" type="submit">${isMeet?"儲存":"建立提醒"}</button></div>
     </form>`,()=>{
     bindDealOpts("f"); bindTopicPick("ftopic");
+    if(isMeet&&document.getElementById("ftrack")) document.getElementById("ftrack").addEventListener("change",e=>{document.getElementById("ftopicW").hidden=!e.target.checked;});
     const $=id=>document.getElementById(id);
     const runOrganize=()=>{
       const r=organizeInfo($("finfo").value);
