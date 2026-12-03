@@ -440,10 +440,17 @@ function flow(type){const S=state.settings;
   if(type==="proposal") return S.proposalSteps;
   if(type==="deal") return S.dealSteps;
   return S.proposalDays.map(n=>({day:n}));}
-function dealWaits(f){const W=state.settings.waitSteps;
+function dealWaitsOwn(f){const W=state.settings.waitSteps;
   if(f.type!=="deal") return [];
   if(f.waitIdx) return W.filter((_,i)=>f.waitIdx.includes(i));
   return f.wait===false?[]:W;}
+/* 同一位客戶同一天的成交合併成一組追蹤：由最早建立的那筆負責提醒 */
+function dealGroup(f){return f.type==="deal"?state.followups.filter(g=>g.type==="deal"&&g.clientId===f.clientId&&g.date===f.date):[f]}
+function dealMerged(f){const g=dealGroup(f);return f.type==="deal"&&g.length>1&&g[0]!==f}
+function dealWaits(f){
+  if(f.type!=="deal"||dealMerged(f)) return [];
+  const days=new Set(dealGroup(f).flatMap(g=>dealWaitsOwn(g).map(st=>st.day)));
+  return state.settings.waitSteps.filter(st=>days.has(st.day));}
 function waitLabel(st){return st.title.replace("等待期結束","").replace(/^疾病$/,"一般疾病")+"等待期 "+(st.day%365===0?st.day/365+" 年":st.day+" 天")}
 function dealOptsHTML(pre){const W=state.settings.waitSteps;
   return `<div class="field"><label for="${pre}cnt">成交件數</label><div class="inline"><button type="button" class="btn" data-cstep="${pre}:-1" aria-label="減少">－</button><input id="${pre}cnt" type="number" min="1" value="1" inputmode="numeric" style="width:80px;text-align:center"><button type="button" class="btn" data-cstep="${pre}:1" aria-label="增加">＋</button><span class="hint">件</span></div></div>
@@ -493,14 +500,17 @@ function buildTasks(){
     if(f.type==="meet"&&!f.track) continue;  /* 單純見面只記錄，不啟動見面後追蹤 */
     if(f.noTrack) continue;  /* 組合選項裡較早的階段，只記錄不追蹤 */
     if(supersededBy(f)) continue;  /* 已經進到下一個流程，原本的追蹤停止 */
+    if(dealMerged(f)) continue;  /* 同一天的另一份成交，併入第一份一起追蹤 */
+    const grp=dealGroup(f), many=grp.length>1, join=(k,sep)=>grp.map(g=>g[k]).filter(Boolean).join(sep);
+    const fx=many?Object.assign({},f,{item:join("item","、"),premium:join("premium","；"),monthly:grp.some(g=>g.monthly),amount:join("amount","＋"),health:grp.some(g=>g.health)}):f;
     const steps=flow(f.type).filter(st=>!st.silent);
     const base=parseD(f.date);
     steps.forEach((st,i)=>{
       const n=st.day, key="fu:"+f.id+":"+n; if(state.done[key]) return;
       const due=addDays(base,n);
       const head=FU_LABEL[f.type]+(n===0?"當天":"後第 "+n+" 天")+"（"+(i+1)+"/"+steps.length+"）";
-      out.push({key,type:f.type,c,due,target:due,item:f.item,tip:st.tip,stepTpl:st.tpl,alts:st.call?[{label:"沒接：留言",tpl:st.tpl}]:st.alts,call:st.call,premium:f.premium,waits:waitsText(f),monthly:f.monthly,amount:f.amount,health:f.health,
-        detail:head+(st.title?" · "+st.title:"")+(f.item?" · "+f.item:"")});
+      out.push({key,type:f.type,c,due,target:due,item:fx.item,tip:st.tip,stepTpl:st.tpl,alts:st.call?[{label:"沒接：留言",tpl:st.tpl}]:st.alts,call:st.call,premium:fx.premium,waits:waitsText(f),monthly:fx.monthly,amount:fx.amount,health:fx.health,
+        detail:head+(st.title?" · "+st.title:"")+(fx.item?" · "+fx.item:"")+(many?"（"+grp.length+" 份合併）":"")});
     });
   }
   /* 打完約訪電話隔天：填預定見面時間；排好後當天提醒 */
@@ -527,8 +537,8 @@ function buildTasks(){
     for(const st of dealWaits(f)){
       const key="wt:"+f.id+":"+st.day; if(state.done[key]) continue;
       const due=addDays(base,st.day);
-      out.push({key,type:"wait",c,due,target:due,item:f.item,tip:st.tip,stepTpl:st.tpl,
-        detail:"成交後第 "+st.day+" 天 · "+st.title+(f.item?" · "+f.item:"")});
+      out.push({key,type:"wait",c,due,target:due,item:dealGroup(f).map(g=>g.item).filter(Boolean).join("、")||f.item,tip:st.tip,stepTpl:st.tpl,
+        detail:"成交後第 "+st.day+" 天 · "+st.title+((dealGroup(f).map(g=>g.item).filter(Boolean).join("、")||f.item)?" · "+(dealGroup(f).map(g=>g.item).filter(Boolean).join("、")||f.item):"")});
     }
   }
   for(const f of state.followups){  /* 成交時勾了「有批註／加費」：可複查日前提醒 */
@@ -980,9 +990,9 @@ function renderClient(id){
         return `<div class="card" style="gap:8px"><div class="row1 inline" style="flex-wrap:wrap"><span class="chip" style="--tc:${TYPES[f.type].color};color:var(--tc);border-color:var(--tc)">${f.type==="meet"&&!f.track?(f.interest?"見面紀錄（有興趣）":"見面紀錄"):f.noTrack?"建議書紀錄":TYPES[f.type].label}</span><b>${esc(f.item||"")}</b>${f.type==="deal"&&(f.cases||1)>1?`<span class="ctag">${f.cases} 件</span>`:""}${f.health?`<span class="ctag" style="background:var(--warn-bg);color:var(--c-rider)">有體況</span>`:""}${f.premium?`<span class="detail">保費 ${esc(f.premium)}</span>`:""}<span style="margin-left:auto;font-family:var(--f-num);font-size:12px;color:var(--muted)">${fmtY(base)}</span></div>
         ${(()=>{const g=supersededBy(f);return g&&!(f.type==="meet"&&!f.track)?`<div class="detail" style="font-weight:700">${fmt(parseD(g.date)).replace(/（.）/,"")} 已進到「${{meet:"見面",proposal:"建議書",deal:"成交"}[g.type]}」，這個追蹤已停止</div>`:"";})()}
         ${f.noTrack?`<div class="detail">只記錄給建議書，追蹤以成交為主</div><div class="actions"><button class="btn small danger" data-delfu="${f.id}">刪除</button></div></div>`:f.type==="meet"&&!f.track?`<div class="detail">${f.interest?"有激發興趣，":""}只記錄見面，沒有啟動追蹤</div><div class="actions"><button class="btn small" data-track="${f.id}">啟動見面後追蹤</button><button class="btn small danger" data-delfu="${f.id}">刪除</button></div></div>`:`
-        <div class="steps">${steps.map(st=>{const n=st.day,k="fu:"+f.id+":"+n,dd=addDays(base,n),done=state.done[k];
+        ${dealMerged(f)?`<div class="detail">已和同一天的成交合併成一組追蹤</div>`:`<div class="steps">${steps.map(st=>{const n=st.day,k="fu:"+f.id+":"+n,dd=addDays(base,n),done=state.done[k];
           if(st.silent) return `<span class="step rest" title="${esc(st.tip||"")}">${dayLabel(n)} ${dd.getMonth()+1}/${dd.getDate()} 不傳</span>`;
-          return `<button class="step ${state.skipped[k]?"skip":done?"done":dd<=t?"due":""}" data-toggle="${k}" title="${esc(st.title||fmtY(dd))}">${dayLabel(n)} ${dd.getMonth()+1}/${dd.getDate()}${state.skipped[k]?" 略過":""}</button>`}).join("")}</div>
+          return `<button class="step ${state.skipped[k]?"skip":done?"done":dd<=t?"due":""}" data-toggle="${k}" title="${esc(st.title||fmtY(dd))}">${dayLabel(n)} ${dd.getMonth()+1}/${dd.getDate()}${state.skipped[k]?" 略過":""}</button>`}).join("")}</div>`}
         ${dealWaits(f).length?`<div class="detail">等待期</div><div class="steps">${dealWaits(f).map(st=>{const k="wt:"+f.id+":"+st.day,dd=addDays(base,st.day),done=state.done[k];
           return `<button class="step ${done?"done":dd<=t?"due":""}" data-toggle="${k}" title="${esc(st.title)}">${esc(st.title.replace("等待期結束",""))} ${fmtY(dd)}</button>`}).join("")}</div>`:""}
         ${(f.type==="meet"&&f.track)||(f.type==="proposal"&&!f.noTrack)?`<div class="inline"><label for="apx_${f.id}" style="font-size:13px;white-space:nowrap">下次見面</label><input type="datetime-local" id="apx_${f.id}" value="${esc(f.appt||"")}" style="flex:1;min-width:0;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:6px"><button class="btn small" data-dsave="appt:${f.id}">儲存</button>${f.appt?`<button class="btn small" data-dclear="appt:${f.id}">清除</button>`:""}</div>
