@@ -47,7 +47,16 @@ button{cursor:pointer}
 .wrap{max-width:560px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--surface);border-bottom:1px solid var(--line)}
 header.top .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:12px}
-.brand{font-family:var(--f-display);font-size:20px;letter-spacing:.04em}
+.brand{font-family:var(--f-display);font-size:20px;letter-spacing:.04em;background:none;border:none;padding:0;text-align:left;color:inherit;cursor:pointer}
+.brand .mode{display:inline-block;font-family:var(--f-body);font-size:12px;font-weight:700;letter-spacing:0;vertical-align:middle;margin-left:8px;padding:2px 8px;border-radius:10px;background:var(--accent-soft);color:var(--accent)}
+body.rmode header.top{background:var(--c-recruit);border-bottom-color:var(--c-recruit)}
+body.rmode::before{background:var(--c-recruit)}
+body.rmode header.top,body.rmode header.top .brand small,body.rmode header.top .datebox{color:#fff}
+body.rmode .brand .mode{background:#fff;color:var(--c-recruit)}
+body.rmode nav.tabs button.tab[aria-current="page"]{color:var(--c-recruit)}
+body.rmode .fab{background:var(--c-recruit)}
+.modebar{background:var(--c-recruit);color:#fff;border-radius:10px;padding:8px 12px;font-size:13px;font-weight:700;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.modebar button{white-space:nowrap;background:#fff;color:var(--c-recruit);border:none;border-radius:8px;padding:4px 10px;font-weight:700;font-size:13px}
 .brand small{display:block;font-family:var(--f-body);font-size:12px;color:var(--muted);letter-spacing:0;font-weight:400}
 .datebox{text-align:right;font-family:var(--f-num);font-size:13px;color:var(--muted)}
 main{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
@@ -226,7 +235,7 @@ select:disabled{opacity:.45}
 </head>
 <body>
 <header class="top"><div class="wrap">
-  <div class="brand">叮咚客戶<small>追蹤、關懷、成交，叮咚一次搞定</small></div>
+  <button class="brand" id="brandBtn" type="button" aria-label="切換客戶／增員模式"><span id="brandName">叮咚客戶</span><small id="brandSub">追蹤、關懷、成交，叮咚一次搞定</small></button>
   <div class="datebox" id="todayLabel"></div>
 </div></header>
 
@@ -710,7 +719,16 @@ function applyStageRules(){
   if(changed){save(); setTimeout(()=>toast(changed+" 位客戶成交已滿半年，階段已自動調整"),300);}
 }
 let shownClient=null;
+/* 業務模式／增員模式：點左上角標題切換，兩邊的提醒、名單、統計分開 */
+let appMode=(()=>{try{return localStorage.getItem("agentReminder.mode")==="recruit"?"recruit":"sales"}catch(e){return "sales"}})();
+function inMode(c){return appMode==="recruit"?isRecruit(c):!isRecruit(c)}
+function setMode(m){appMode=m; try{localStorage.setItem("agentReminder.mode",m)}catch(e){} listMode=m==="recruit"?"recruits":"clients"; openClient=null; query=""; if(tab==="stats") tab="today"; render(); window.scrollTo(0,0); toast(m==="recruit"?"已切換到增員模式":"已切換回客戶模式");}
+function paintMode(){const r=appMode==="recruit"; document.body.classList.toggle("rmode",r);
+  document.getElementById("brandName").innerHTML=r?'叮咚增員<span class="mode">增員模式 ⇄</span>':'叮咚客戶<span class="mode">客戶模式 ⇄</span>';
+  document.getElementById("brandSub").textContent=r?"點標題切回客戶模式":"點標題切換到增員模式";
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content",r?"#5B4FCF":"#0F6B5C");}
 function render(){
+  paintMode(); listMode=appMode==="recruit"?"recruits":"clients";
   applyStageRules();
   const t=today();
   document.getElementById("todayLabel").innerHTML=esc(fmtY(t))+"<br>星期"+WD[t.getDay()];
@@ -880,6 +898,15 @@ let statsYear=null;
 function rmetrics(st,en){const fs=state.followups.filter(f=>{const d=parseD(f.date);return d>=st&&d<en&&isRecruit(client(f.clientId));});
   const n=t=>new Set(fs.filter(f=>f.type===t).map(f=>f.clientId)).size;
   return {interest:n("r_interest"),seminar:n("r_seminar"),interview:n("r_interview"),exam:n("r_exam")};}
+function recruitPeriodHTML(){
+  const {Y,mo}=curPeriod(), [st,en]=monthRange(Y,mo), [pst,pen]=monthRange(Y,mo-1), r=rmetrics(st,en), pr=rmetrics(pst,pen);
+  const pc=(a,b)=>b?Math.round(a/b*100)+"%":"—";
+  const tiles=[["有興趣",r.interest,pr.interest],["說明會",r.seminar,pr.seminar],["面談",r.interview,pr.interview],["報名考照",r.exam,pr.exam]];
+  return `<section class="section"><h2>本期增員 <span style="font-weight:400;letter-spacing:0">${md(st)}～${md(new Date(en-864e5))}</span></h2>
+    <button class="mlink" id="goStats" style="display:flex;flex-direction:column;gap:8px"><div class="mstats">${tiles.map(([l,v,pv])=>`<div class="mstat"><b><i class="sw" style="background:var(--c-recruit)"></i>${v}</b><span>${l}人數</span><small>上個月 ${pv} 人</small></div>`).join("")}</div>
+    <div class="rates"><div class="rrow" style="grid-template-columns:minmax(0,1.1fr) repeat(3,minmax(0,1fr))"><div class="rlabel"><b>本月</b><small>分母：有興趣人數</small></div><div class="rcell"><b>${pc(r.seminar,r.interest)}</b><small>說明會率</small></div><div class="rcell"><b>${pc(r.interview,r.interest)}</b><small>面談率</small></div><div class="rcell"><b>${pc(r.exam,r.interest)}</b><small>報名率</small></div></div></div></button>
+    <span class="hint" style="font-size:12px;color:var(--muted);text-align:right">看全年 ›</span></section>`;
+}
 function recruitStatsHTML(months){
   if(!state.clients.some(isRecruit)) return "";
   const rows=months.filter(x=>x.mt).map(x=>({m:x.m,r:rmetrics(x.st,x.en)}));
@@ -892,6 +919,15 @@ function renderStats(){
   const cur=curPeriod(); if(statsYear==null) statsYear=cur.Y;
   const Y=statsYear;
   const months=[...Array(12)].map((_,i)=>{const [st,en]=monthRange(Y,i+1);const future=Y>cur.Y||(Y===cur.Y&&i+1>cur.mo);return {m:i+1,st,en,future,mt:future?null:metrics(st,en)};});
+  if(appMode==="recruit"){
+    view.innerHTML=`<button class="backlink" id="back">‹ 返回</button>
+      <div class="inline" style="justify-content:space-between"><h2>${Y} 年增員</h2><div class="seg"><button id="yPrev">‹ ${Y-1}</button>${Y<cur.Y?`<button id="yNext">${Y+1} ›</button>`:""}</div></div>
+      ${recruitStatsHTML(months)||`<div class="empty">還沒有增員資料</div>`}`;
+    document.getElementById("back").onclick=()=>{tab="today";render();};
+    document.getElementById("yPrev").onclick=()=>{statsYear--;render();};
+    const yn=document.getElementById("yNext"); if(yn) yn.onclick=()=>{statsYear++;render();};
+    window.scrollTo(0,0); return;
+  }
   const [q1s,q1e]=last90(0), [q2s,q2e]=last90(90);
   const charts=[{t:"見面",lines:[["見面次數","visits","var(--s1)"],["不同的人","people","var(--s5)"]]},
     {t:"有興趣（次）",lines:[["有興趣","interest","var(--s2)"]]},{t:"建議書（次）",lines:[["建議書","proposal","var(--s3)"]]},{t:"簽約（次）",lines:[["簽約","deal","var(--s4)"]]}];
@@ -945,7 +981,7 @@ function renderStats(){
   window.scrollTo(0,0);
 }
 function renderToday(){
-  const t=today(), all=buildTasks();
+  const t=today(), all=buildTasks().filter(k=>inMode(k.c));
   /* 同一位客戶只顯示最早要做的那一則，其他的完成後再接著出現 */
   const allDue=all.filter(k=>k.due<=t), seen={}, due=[];
   for(const k of allDue){const id=k.c.id; if(id in seen) seen[id]++; else {seen[id]=0; due.push(k);}}
@@ -956,18 +992,19 @@ function renderToday(){
   view.innerHTML=`
     ${state.opps.filter(o=>!o.done).length?`<div class="banner"><span>早會商機還有 <b>${state.opps.filter(o=>!o.done).length}</b> 筆未處理</span><button class="btn small" id="goOpps">查看</button></div>`:""}
     ${state.seeded?`<div class="banner"><span>目前顯示的是<b>範例客戶</b>，看懂之後可以一鍵清除。</span><button class="btn small" id="clearSeed">清除範例</button></div>`:""}
-    ${monthStatsHTML()}
+    ${appMode==="recruit"?`<div class="modebar"><span>目前是增員模式：只顯示增員對象的提醒和統計</span><button id="backSales">切回客戶</button></div>${recruitPeriodHTML()}`:monthStatsHTML()}
     <section class="section"><h2>今天要聯絡 <span class="count">${due.length}</span></h2>
       ${sum?`<div class="summary">${sum}</div>`:""}
       ${due.length?due.map(taskHTML).join(""):`<div class="empty">今天沒有待辦。<br>見完客戶後按下方「＋」新增。</div>`}
     </section>
-    ${staleOppHTML()}
+    ${appMode==="recruit"?"":staleOppHTML()}
     ${recentShown().length?`<section class="section"><h2>最近處理過的 <span class="count">${recentShown().length}</span></h2>
       <p class="note" style="margin:0">30分鐘內可編輯</p>
       ${recentShown().map(r=>`<div class="recent"><span><b>${esc(r.who)}</b>．${esc(r.what)}．${r.skip?"略過":"已聯絡"}．${fmt(new Date(r.at))}</span><button class="btn small" data-undo="${esc(r.key)}">改回未聯絡</button></div>`).join("")}
     </section>`:""}`;
   bindCommon();
-  document.getElementById("goStats").onclick=()=>{statsYear=null;tab="stats";render();};
+  const gs=document.getElementById("goStats"); if(gs) gs.onclick=()=>{statsYear=null;tab="stats";render();};
+  const bs=document.getElementById("backSales"); if(bs) bs.onclick=()=>setMode("sales");
   const go=document.getElementById("goOpps"); if(go) go.onclick=()=>{tab="opps";render();};
   const cs=document.getElementById("clearSeed");
   if(cs) cs.onclick=()=>confirmSheet("清除所有範例客戶？","你自己新增的客戶不會被刪除。",()=>{
@@ -982,7 +1019,7 @@ function renderToday(){
 function grpKey(k){const p=k.key.split(":");return (p[0]==="fd"||p[0]==="rd")&&p[1]==="f"?p.slice(0,3).join(":"):p.slice(0,2).join(":")}
 function renderUpcoming(){
   const t=today(), end=addDays(t,range);
-  const all=buildTasks().filter(k=>k.due>t&&k.due<=end), more={}, list=[];
+  const all=buildTasks().filter(k=>k.due>t&&k.due<=end&&inMode(k.c)), more={}, list=[];
   for(const k of all){const g=grpKey(k); if(g in more) more[g]++; else {more[g]=0; list.push(k);}}
   for(const k of list) k.moreLater=more[grpKey(k)];
   view.innerHTML=`
@@ -1061,12 +1098,11 @@ function modeSeg(){return `<div class="seg modeseg"><button data-lm="clients" ar
 function bindModeSeg(){view.querySelectorAll("[data-lm]").forEach(b=>b.onclick=()=>{listMode=b.dataset.lm;query="";render();});}
 function renderClients(){
   if(listMode==="recruits") return renderRecruits();
-  view.innerHTML=`${modeSeg()}
+  view.innerHTML=`
     <input class="search" id="q" type="search" placeholder="搜尋客戶、筆記、商機或標籤" value="${esc(query)}" autocomplete="off">
     <div class="seg" id="sf" style="flex-wrap:wrap"><button data-sf="" aria-pressed="${!stageFilter}">全部 ${CL().length}</button>${Object.keys(STAGES).map(k=>`<button data-sf="${k}" aria-pressed="${k===stageFilter}" title="${STAGES[k].label}">${k} 級 ${CL().filter(c=>(c.stage||"D")===k).length}</button>`).join("")}</div>
     <div class="tagpick" id="tf">${state.settings.tags.map(x=>`<button data-tf="${esc(x)}" aria-pressed="${x===tagFilter}">${esc(x)} <small>${CL().filter(c=>(c.tags||[]).includes(x)).length}</small></button>`).join("")}</div>
     <div id="clist" class="section"></div>`;
-  bindModeSeg();
   view.querySelectorAll("[data-sf]").forEach(b=>b.onclick=()=>{stageFilter=b.dataset.sf;renderClients();});
   view.querySelectorAll("[data-tf]").forEach(b=>b.onclick=()=>{tagFilter=tagFilter===b.dataset.tf?"":b.dataset.tf;renderClients();});
   const qi=document.getElementById("q");
@@ -1095,13 +1131,12 @@ function renderRecruits(){
   const q=query.trim(), all=state.clients.filter(isRecruit);
   const list=all.filter(c=>(!q||[c.name,c.note,c.source,...(c.motives||[])].some(x=>(x||"").includes(q)))&&(!rstageFilter||String(c.rstage||1)===rstageFilter))
     .sort((a,b)=>(b.rstage||1)-(a.rstage||1)||a.name.localeCompare(b.name,"zh-Hant"));
-  view.innerHTML=`${modeSeg()}
+  view.innerHTML=`
     <input class="search" id="q" type="search" placeholder="搜尋增員對象、來源、動機或筆記" value="${esc(query)}" autocomplete="off">
     <div class="seg" style="flex-wrap:wrap"><button data-rf="" aria-pressed="${!rstageFilter}">全部 ${all.length}</button>${Object.entries(RSTAGES).map(([k,v])=>`<button data-rf="${k}" aria-pressed="${k===rstageFilter}">${k} ${v.label} ${all.filter(c=>String(c.rstage||1)===k).length}</button>`).join("")}</div>
     <h2>增員對象 <span class="count">${list.length}</span></h2>
     <div class="section">${list.map(c=>`<button class="client" data-open="${c.id}"><span class="avatar st" style="--sc:${RSTAGES[c.rstage||1].color}">${c.rstage||1}</span>
       <span class="meta"><b>${esc(c.name)}</b><span>${RSTAGES[c.rstage||1].label}${c.source?" · "+esc(c.source):""}${c.note?" · "+esc(c.note):""}</span>${(c.motives||[]).length?`<div class="ctags">${c.motives.map(x=>`<span class="ctag">${esc(x)}</span>`).join("")}</div>`:""}</span></button>`).join("")||`<div class="empty">${q||rstageFilter?"找不到符合的增員對象":"還沒有增員對象，按「＋」新增第一位。"}</div>`}</div>`;
-  bindModeSeg();
   view.querySelectorAll("[data-rf]").forEach(b=>b.onclick=()=>{rstageFilter=b.dataset.rf;renderRecruits();});
   const qi=document.getElementById("q");
   qi.addEventListener("input",e=>{if(e.isComposing) return; query=qi.value; const pos=qi.selectionStart; renderRecruits(); const n=document.getElementById("q"); n.focus(); n.setSelectionRange(pos,pos);});
@@ -1740,7 +1775,8 @@ function copy(text,okMsg){
 }
 
 document.querySelectorAll("nav .tab").forEach(b=>b.onclick=()=>{tab=b.dataset.tab;openClient=null;render();});
-document.getElementById("fab").onclick=()=>addChooser();
+document.getElementById("fab").onclick=()=>appMode==="recruit"?recruitSheet():clientSheet();
+document.getElementById("brandBtn").onclick=()=>setMode(appMode==="recruit"?"sales":"recruit");
 document.addEventListener("visibilitychange",()=>{if(!document.hidden) render();});
 loadNews();
 if(state.termsVer!==TERMS_VER) setTimeout(()=>showTerms(true),0);
