@@ -17,7 +17,7 @@
 :root{
   --bg:#EEF2F0; --surface:#FFFFFF; --ink:#16302A; --muted:#5A6D67; --line:#D8E1DD;
   --accent:#0F6B5C; --accent-ink:#FFFFFF; --accent-soft:#DCEDE8;
-  --c-meet:#A63D6B; --c-prop:#2F5DA8; --c-deal:#0F7A55; --c-anni:#A86200; --c-age:#6A4C9C; --c-rider:#B3362B; --c-wait:#1F6F8B; --c-fund:#5E6B10; --c-claim:#8A4B2A; --s1:#257de0; --s2:#f47230; --s3:#00b894; --s4:#f2a600; --s5:#ee7fac;
+  --c-meet:#A63D6B; --c-prop:#2F5DA8; --c-deal:#0F7A55; --c-anni:#A86200; --c-age:#6A4C9C; --c-rider:#B3362B; --c-wait:#1F6F8B; --c-fund:#5E6B10; --c-claim:#8A4B2A; --s1:#257de0; --s2:#f47230; --s3:#00b894; --s4:#f2a600; --s5:#ee7fac; --c-recruit:#5B4FCF;
   --warn-bg:#FBEDEA;
   --f-body:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
   --f-display:"Noto Serif TC","Songti TC","PMingLiU",serif;
@@ -26,12 +26,12 @@
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
   --bg:#0F1715; --surface:#17221F; --ink:#E4EEEA; --muted:#97AAA4; --line:#2A3833;
   --accent:#4CC2A8; --accent-ink:#06231C; --accent-soft:#1D3A33;
-  --c-meet:#EE8DB5; --c-prop:#86A9EA; --c-deal:#5CCB9A; --c-anni:#E8A847; --c-age:#B49BE3; --c-rider:#F0877C; --c-wait:#72C6E4; --c-fund:#C8D86E; --c-claim:#E3A27C; --s1:#338ced; --s2:#e76624; --s3:#00a888; --s4:#d28e05; --s5:#e24d8b;
+  --c-meet:#EE8DB5; --c-prop:#86A9EA; --c-deal:#5CCB9A; --c-anni:#E8A847; --c-age:#B49BE3; --c-rider:#F0877C; --c-wait:#72C6E4; --c-fund:#C8D86E; --c-claim:#E3A27C; --s1:#338ced; --s2:#e76624; --s3:#00a888; --s4:#d28e05; --s5:#e24d8b; --c-recruit:#A79BFF;
   --warn-bg:#3A2220; color-scheme:dark;}}
 :root[data-theme="dark"]{
   --bg:#0F1715; --surface:#17221F; --ink:#E4EEEA; --muted:#97AAA4; --line:#2A3833;
   --accent:#4CC2A8; --accent-ink:#06231C; --accent-soft:#1D3A33;
-  --c-meet:#EE8DB5; --c-prop:#86A9EA; --c-deal:#5CCB9A; --c-anni:#E8A847; --c-age:#B49BE3; --c-rider:#F0877C; --c-wait:#72C6E4; --c-fund:#C8D86E; --c-claim:#E3A27C; --s1:#338ced; --s2:#e76624; --s3:#00a888; --s4:#d28e05; --s5:#e24d8b;
+  --c-meet:#EE8DB5; --c-prop:#86A9EA; --c-deal:#5CCB9A; --c-anni:#E8A847; --c-age:#B49BE3; --c-rider:#F0877C; --c-wait:#72C6E4; --c-fund:#C8D86E; --c-claim:#E3A27C; --s1:#338ced; --s2:#e76624; --s3:#00a888; --s4:#d28e05; --s5:#e24d8b; --c-recruit:#A79BFF;
   --warn-bg:#3A2220; color-scheme:dark;}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -191,6 +191,8 @@ select:disabled{opacity:.45}
 .newsbox .nb-t{display:flex;flex-direction:column;font-weight:700;font-size:16px;color:var(--ink)}
 .newsbox .nb-t small{font-weight:400;font-size:12px;color:var(--muted)}
 .newsbox .nb-btn{background:var(--accent);color:var(--accent-ink);border-radius:8px;padding:6px 12px;font-size:14px;font-weight:700;white-space:nowrap}
+.modeseg button{flex:1;font-size:15px;padding:6px 12px}
+.modeseg{display:flex}
 .saved{font-size:12px;color:var(--muted);text-align:right}
 .pcard{cursor:pointer;text-align:left;width:100%;font:inherit;color:inherit}
 .pcard .hint{font-size:12px;color:var(--muted)}
@@ -343,7 +345,7 @@ function load(){
     if(d1b&&d1b.tpl&&d1b.tpl.includes("{monthly}")&&!d1b.tpl.includes("{health}")) d1b.tpl=d1b.tpl.replace("{monthly}","{monthly}{health}");
     s.settings.msgVer=5;
   }
-  for(const c of s.clients){ if(!c.stage){ /* 舊資料：依追蹤紀錄推估階段 */
+  for(const c of s.clients){ if(c.kind==="recruit") continue; if(!c.stage){ /* 舊資料：依追蹤紀錄推估階段 */
     const ts=s.followups.filter(f=>f.clientId===c.id).map(f=>f.type);
     c.stage=ts.includes("deal")?"A":ts.includes("proposal")?"B":ts.includes("meet")?"C":"D"; } }
   /* 天數與訊息一律使用系統預設，使用者不能自行調整（只保留自訂標籤） */
@@ -419,7 +421,11 @@ const TYPES={
   deliver:{label:"送保單",color:"var(--c-deal)"},
   promo:{label:"健康優惠",color:"var(--c-wait)"},
   pay:{label:"繳費提醒",color:"var(--c-anni)"},
-  claim:{label:"理賠追蹤",color:"var(--c-claim)"}
+  claim:{label:"理賠追蹤",color:"var(--c-claim)"},
+  r_interest:{label:"增員追蹤",color:"var(--c-recruit)"},
+  r_seminar:{label:"增員追蹤",color:"var(--c-recruit)"},
+  r_interview:{label:"增員追蹤",color:"var(--c-recruit)"},
+  r_exam:{label:"增員追蹤",color:"var(--c-recruit)"}
 };
 const RIDER={none:"無",exclusion:"批註（除外責任）",loading:"加費",both:"批註＋加費"};
 function client(id){return state.clients.find(c=>c.id===id)}
@@ -430,20 +436,45 @@ const STAGES={
   D:{label:"只有聯絡方式",color:"var(--muted)"}};
 const STAGE_RANK={D:0,C:1,B:2,A:3}, IMPLIED={meet:"C",proposal:"B",deal:"A"};
 function bumpStage(c,type){const st=IMPLIED[type]; if(c&&st&&STAGE_RANK[st]>STAGE_RANK[c.stage||"D"]) c.stage=st;}
-function stageHTML(c){const st=c.stage||"D";return `<span class="stage" style="--sc:${STAGES[st].color}" title="${st}級：${STAGES[st].label}">${st}</span>`}
+function stageHTML(c){if(isRecruit(c)){const r=c.rstage||1;return `<span class="stage" style="--sc:${RSTAGES[r].color}" title="增員：${RSTAGES[r].label}">${r}</span>`}
+const st=c.stage||"D";return `<span class="stage" style="--sc:${STAGES[st].color}" title="${st}級：${STAGES[st].label}">${st}</span>`}
 function stagePick(id,cur){return `<div class="stagepick" id="${id}">${Object.entries(STAGES).map(([k,v])=>`<button type="button" data-stage="${k}" aria-pressed="${k===cur}" style="--sc:${v.color}"><b>${k}</b>${v.label}</button>`).join("")}</div>`}
 /* 同一位客戶之後有更進一步（或同一階段較新）的紀錄，較早的見面／建議書追蹤就停止 */
-const FLOW_RANK={meet:1,proposal:2,deal:3};
+const FLOW_RANK={meet:1,proposal:2,deal:3,r_interest:11,r_seminar:12,r_interview:13,r_exam:14};
 function supersededBy(f){
-  if(!(f.type in FLOW_RANK)||f.type==="deal") return null;
+  if(!(f.type in FLOW_RANK)||f.type==="deal"||f.type==="r_exam") return null;
   const idx=state.followups.indexOf(f), d=f.date;
   return state.followups.find((g,i)=>g!==f&&g.clientId===f.clientId&&(g.type in FLOW_RANK)&&!g.noTrack&&
     (FLOW_RANK[g.type]>FLOW_RANK[f.type]||(g.type===f.type&&(g.type!=="meet"||g.track)))&&
     (g.date>d||(g.date===d&&i>idx)))||null;
 }
-const FU_LABEL={meet:"見面",proposal:"給建議書",deal:"成交"};
+const FU_LABEL={meet:"見面",proposal:"給建議書",deal:"成交",r_interest:"聊完有興趣",r_seminar:"說明會",r_interview:"面談",r_exam:"考試"};
 function isFollow(type){return type in FU_LABEL}
+/* ---------- 增員 ---------- */
+const RSTAGES={1:{label:"剛認識",color:"var(--muted)"},2:{label:"有興趣",color:"var(--c-anni)"},3:{label:"參加說明會",color:"var(--c-prop)"},4:{label:"面談中",color:"var(--c-recruit)"},5:{label:"報名考照／到職",color:"var(--c-deal)"}};
+const RSTAGE_OF={r_interest:2,r_seminar:3,r_interview:4,r_exam:5};
+const REVENTS={r_interest:"剛聊完有興趣",r_seminar:"參加完說明會",r_interview:"面談後",r_exam:"報名考照"};
+const RMOTIVES=["想增加收入","時間自由","想轉換跑道","想幫助家人","想自己當老闆","喜歡跟人接觸"];
+const RSOURCES=["朋友介紹","客戶轉介","社群","緣故","其他"];
+const RFLOWS={
+  r_interest:[
+    {day:0,title:"謝謝他願意聽",tip:"不急著邀約，先讓他覺得沒有壓力。",tpl:"{name}你好，今天謝謝你願意花時間聽我分享這份工作，有任何想問的都可以直接問我，不用有壓力！"},
+    {day:3,title:"分享一個同事的轉職故事",tip:"挑一個背景跟他相近的同事故事，比講制度更有說服力。",tpl:"{name}你好，分享一個我同事的故事：他原本是（原本的工作），轉來做這份工作後（改變）。給你參考看看～"},
+    {day:7,title:"邀請參加說明會",tip:"給兩個時間，不問要不要。",tpl:"{name}你好，我們{next1}或{next2}有一場說明會，大約一個小時，可以更完整了解這份工作，你哪天比較方便？"}],
+  r_seminar:[
+    {day:1,title:"問他最有印象的是什麼",tip:"讓他自己說出有興趣的點。",tpl:"{name}你好，謝謝你昨天來參加說明會！想問你，聽完印象最深的是哪一部分？"},
+    {day:3,title:"回答他的疑問",tip:"把他在說明會提到的疑問整理好再回覆。",tpl:"{name}你好，上次你提到（他的疑問），我幫你整理了一下：（說明）"},
+    {day:5,title:"約面談",tip:"約主管一起面談，給兩個時間。",tpl:"{name}你好，想約你跟我們主管聊聊，更了解這份工作適不適合你。{next1}或{next2}哪天方便？"}],
+  r_interview:[
+    {day:2,title:"關心他的想法",tip:"先聽他還在考慮什麼，不要急著催。",tpl:"{name}你好，前天面談完，你自己覺得怎麼樣？有沒有什麼還在考慮的地方？"},
+    {day:7,title:"確認要不要報名考照",tip:"主動幫他準備報名資料，降低門檻。",tpl:"{name}你好，想跟你確認一下，你有打算報名這次的證照考試嗎？需要的話我幫你準備報名資料。"}],
+  r_exam:[
+    {day:-7,title:"考前一週提醒準備",tip:"關心準備進度，給他信心。",tpl:"{name}你好，下週就要考試了，準備得還順利嗎？有不懂的地方隨時問我，加油！"},
+    {day:1,title:"關心考試結果",tip:"不管結果如何，先肯定他的努力。",tpl:"{name}你好，昨天考試辛苦了！感覺怎麼樣？"}]
+};
+function isRecruit(c){return c&&c.kind==="recruit"}
 function flow(type){const S=state.settings;
+  if(RFLOWS[type]) return RFLOWS[type];
   if(type==="meet") return S.meetSteps;
   if(type==="proposal") return S.proposalSteps;
   if(type==="deal") return S.dealSteps;
@@ -527,7 +558,7 @@ function buildTasks(){
     steps.forEach((st,i)=>{
       const n=st.day, key="fu:"+f.id+":"+n; if(state.done[key]) return;
       const due=addDays(base,n);
-      const head=FU_LABEL[f.type]+(n===0?"當天":"後第 "+n+" 天")+"（"+(i+1)+"/"+steps.length+"）";
+      const head=FU_LABEL[f.type]+(n<0?"前 "+(-n)+" 天":n===0?"當天":"後第 "+n+" 天")+"（"+(i+1)+"/"+steps.length+"）";
       out.push({key,type:f.type,c,due,target:due,item:fx.item,topic:clientTopic(c,f),newsStep:/新聞/.test((st.title||"")+(st.tpl||"")),tip:st.tip,stepTpl:st.tpl,alts:st.call?[{label:"沒接：留言",tpl:st.tpl}]:st.alts,call:st.call,premium:fx.premium,waits:waitsText(f),monthly:fx.monthly,amount:fx.amount,health:fx.health,
         detail:head+(st.title?" · "+st.title:"")+(fx.item?" · "+fx.item:"")+(many?"（"+grp.length+" 份合併）":"")});
     });
@@ -627,7 +658,7 @@ function buildTasks(){
     }
   }
   for(const c of state.clients){
-    if(!c.bday) continue;
+    if(!c.bday||isRecruit(c)) continue;
     const j=nextAgeJump(c.bday,t); if(!j) continue;  /* 跳歲日已過就不再提醒 */
     const steps=[...S.ageSteps].sort((a,b)=>b.lead-a.lead);
     steps.forEach((st,i)=>{
@@ -846,6 +877,17 @@ function monthStatsHTML(){
 }
 /* ---------- 全年趨勢 ---------- */
 let statsYear=null;
+function rmetrics(st,en){const fs=state.followups.filter(f=>{const d=parseD(f.date);return d>=st&&d<en&&isRecruit(client(f.clientId));});
+  const n=t=>new Set(fs.filter(f=>f.type===t).map(f=>f.clientId)).size;
+  return {interest:n("r_interest"),seminar:n("r_seminar"),interview:n("r_interview"),exam:n("r_exam")};}
+function recruitStatsHTML(months){
+  if(!state.clients.some(isRecruit)) return "";
+  const rows=months.filter(x=>x.mt).map(x=>({m:x.m,r:rmetrics(x.st,x.en)}));
+  const pc=(a,b)=>b?Math.round(a/b*100)+"%":"—";
+  return `<h2>增員</h2><div style="overflow-x:auto"><table class="stbl"><thead><tr><th>月份</th><th>有興趣</th><th>說明會</th><th>面談</th><th>報名考照</th><th>說明會率</th><th>面談率</th><th>報名率</th></tr></thead>
+    <tbody>${rows.map(x=>`<tr><td>${x.m} 月</td><td>${x.r.interest}</td><td>${x.r.seminar}</td><td>${x.r.interview}</td><td>${x.r.exam}</td><td>${pc(x.r.seminar,x.r.interest)}</td><td>${pc(x.r.interview,x.r.interest)}</td><td>${pc(x.r.exam,x.r.interest)}</td></tr>`).join("")}</tbody></table></div>
+    <p class="note" style="margin:0;font-size:12px">人數都是不重複的人；說明會率、面談率、報名率的分母是「有興趣」人數。</p>`;
+}
 function renderStats(){
   const cur=curPeriod(); if(statsYear==null) statsYear=cur.Y;
   const Y=statsYear;
@@ -876,6 +918,7 @@ function renderStats(){
     <details class="calc"><summary>計算方式 ›</summary><p class="note" style="margin:6px 0 0">每個月從前一個月 25 日算到當月 24 日，例如「12 月」是 11/25～12/24。季的數字是從今天往前推 90 天。見面、遞建議書、簽約、辦理賠都算見面，同一位客戶同一天只算 1 次；有興趣、建議書、簽約直接算次數。重複見面：同一期內第 2 次以後再見同一位客戶，不管那次有沒有進展都算。過度拜訪：同一期內見同一位客戶 4 次以上，而且 45 天內沒有成交；佔比 = 這些客戶的見面次數 ÷ 總見面次數，建議 15% 以下。轉換率的分母都是見面次數：興趣率 = 有興趣次數 ÷ 見面次數、建議書率 = 建議書次數 ÷ 見面次數、成交率 = 簽約件數 ÷ 見面次數。</p></details>
     ${(()=>{const t=today(), [ms,me]=monthRange(cur.Y,cur.mo), [qs,qe]=last90(0), m=metrics(ms,me), qm=metrics(qs,qe);
       return `<div class="rates">${rateRow("本月",m,md(ms)+"～"+md(new Date(me-864e5)))}${rateRow("近 90 天",qm,md(qs)+"～"+md(new Date(qe-864e5)))}</div>${overHTML("本月",m)}${overHTML("近 90 天",qm)}`;})()}
+    ${recruitStatsHTML(months)}
     <h2>近 90 天（每季）</h2>
     ${rateTable([{name:"近 90 天<br><small>"+md(q1s)+"～"+md(new Date(q1e-864e5))+"</small>",mt:metrics(q1s,q1e),cur:true},{name:"再前 90 天<br><small>"+md(q2s)+"～"+md(new Date(q2e-864e5))+"</small>",mt:metrics(q2s,q2e)}],"期間")}
     <h2>每月變化</h2>
@@ -907,9 +950,9 @@ function renderToday(){
   const allDue=all.filter(k=>k.due<=t), seen={}, due=[];
   for(const k of allDue){const id=k.c.id; if(id in seen) seen[id]++; else {seen[id]=0; due.push(k);}}
   for(const k of due) k.moreLater=seen[k.c.id];
-  const counts={}; for(const k of due){const g=k.type==="appt"||k.type==="visit"?"meet":k.type==="deliver"?"deal":k.type; counts[g]=(counts[g]||0)+1;}
-  const SHORT={meet:"見面",proposal:"建議書",deal:"成交",anni:"週年",age:"跳歲",rider:"批註加費",wait:"等待期",fund:"基金進場",appt:"填時間",visit:"見面行程",claim:"理賠",deliver:"送保單",promo:"健康優惠",pay:"繳費"};
-  const sum=Object.entries(TYPES).filter(([k])=>k!=="appt"&&k!=="visit"&&counts[k]).map(([k,v])=>`<div class="sum" style="color:${v.color}"><b>${counts[k]||0}</b><span>${SHORT[k]}</span></div>`).join("");
+  const counts={}; for(const k of due){const g=k.type==="appt"||k.type==="visit"?"meet":k.type==="deliver"?"deal":k.type.startsWith("r_")?"r_interest":k.type; counts[g]=(counts[g]||0)+1;}
+  const SHORT={meet:"見面",proposal:"建議書",deal:"成交",anni:"週年",age:"跳歲",rider:"批註加費",wait:"等待期",fund:"基金進場",appt:"填時間",visit:"見面行程",claim:"理賠",deliver:"送保單",promo:"健康優惠",pay:"繳費",r_interest:"增員",r_seminar:"增員",r_interview:"增員",r_exam:"增員"};
+  const sum=Object.entries(TYPES).filter(([k])=>k!=="appt"&&k!=="visit"&&!/^r_(seminar|interview|exam)$/.test(k)&&counts[k]).map(([k,v])=>`<div class="sum" style="color:${v.color}"><b>${counts[k]||0}</b><span>${SHORT[k]}</span></div>`).join("");
   view.innerHTML=`
     ${state.opps.filter(o=>!o.done).length?`<div class="banner"><span>早會商機還有 <b>${state.opps.filter(o=>!o.done).length}</b> 筆未處理</span><button class="btn small" id="goOpps">查看</button></div>`:""}
     ${state.seeded?`<div class="banner"><span>目前顯示的是<b>範例客戶</b>，看懂之後可以一鍵清除。</span><button class="btn small" id="clearSeed">清除範例</button></div>`:""}
@@ -1012,12 +1055,18 @@ function clientMatches(c,q){
   if(!q) return true;
   return [c.name,c.note,c.opp,...(c.tags||[])].some(x=>(x||"").includes(q));
 }
+function CL(){return state.clients.filter(c=>!isRecruit(c))}
+let listMode="clients";
+function modeSeg(){return `<div class="seg modeseg"><button data-lm="clients" aria-pressed="${listMode==="clients"}">客戶 ${CL().length}</button><button data-lm="recruits" aria-pressed="${listMode==="recruits"}">增員 ${state.clients.filter(isRecruit).length}</button></div>`}
+function bindModeSeg(){view.querySelectorAll("[data-lm]").forEach(b=>b.onclick=()=>{listMode=b.dataset.lm;query="";render();});}
 function renderClients(){
-  view.innerHTML=`
+  if(listMode==="recruits") return renderRecruits();
+  view.innerHTML=`${modeSeg()}
     <input class="search" id="q" type="search" placeholder="搜尋客戶、筆記、商機或標籤" value="${esc(query)}" autocomplete="off">
-    <div class="seg" id="sf" style="flex-wrap:wrap"><button data-sf="" aria-pressed="${!stageFilter}">全部 ${state.clients.length}</button>${Object.keys(STAGES).map(k=>`<button data-sf="${k}" aria-pressed="${k===stageFilter}" title="${STAGES[k].label}">${k} 級 ${state.clients.filter(c=>(c.stage||"D")===k).length}</button>`).join("")}</div>
-    <div class="tagpick" id="tf">${state.settings.tags.map(x=>`<button data-tf="${esc(x)}" aria-pressed="${x===tagFilter}">${esc(x)} <small>${state.clients.filter(c=>(c.tags||[]).includes(x)).length}</small></button>`).join("")}</div>
+    <div class="seg" id="sf" style="flex-wrap:wrap"><button data-sf="" aria-pressed="${!stageFilter}">全部 ${CL().length}</button>${Object.keys(STAGES).map(k=>`<button data-sf="${k}" aria-pressed="${k===stageFilter}" title="${STAGES[k].label}">${k} 級 ${CL().filter(c=>(c.stage||"D")===k).length}</button>`).join("")}</div>
+    <div class="tagpick" id="tf">${state.settings.tags.map(x=>`<button data-tf="${esc(x)}" aria-pressed="${x===tagFilter}">${esc(x)} <small>${CL().filter(c=>(c.tags||[]).includes(x)).length}</small></button>`).join("")}</div>
     <div id="clist" class="section"></div>`;
+  bindModeSeg();
   view.querySelectorAll("[data-sf]").forEach(b=>b.onclick=()=>{stageFilter=b.dataset.sf;renderClients();});
   view.querySelectorAll("[data-tf]").forEach(b=>b.onclick=()=>{tagFilter=tagFilter===b.dataset.tf?"":b.dataset.tf;renderClients();});
   const qi=document.getElementById("q");
@@ -1028,10 +1077,10 @@ function renderClients(){
 }
 function renderClientList(){
   const q=query.trim(), box=document.getElementById("clist"); if(!box) return;
-  const list=state.clients.filter(c=>clientMatches(c,q)&&(!tagFilter||(c.tags||[]).includes(tagFilter))&&(!stageFilter||(c.stage||"D")===stageFilter))
+  const list=CL().filter(c=>clientMatches(c,q)&&(!tagFilter||(c.tags||[]).includes(tagFilter))&&(!stageFilter||(c.stage||"D")===stageFilter))
     .sort((a,b)=>STAGE_RANK[b.stage||"D"]-STAGE_RANK[a.stage||"D"]||a.name.localeCompare(b.name,"zh-Hant"));
   const filtered=stageFilter||tagFilter;
-  const hidden=filtered&&q?state.clients.filter(c=>clientMatches(c,q)).length-list.length:0;
+  const hidden=filtered&&q?CL().filter(c=>clientMatches(c,q)).length-list.length:0;
   box.innerHTML=`<h2>客戶 <span class="count">${list.length}</span></h2>
     ${list.map(c=>{
       return `<button class="client" data-open="${c.id}"><span class="avatar st" style="--sc:${STAGES[c.stage||"D"].color}" title="${STAGES[c.stage||"D"].label}">${c.stage||"D"}</span>
@@ -1041,8 +1090,120 @@ function renderClientList(){
   const cf=document.getElementById("clrF"); if(cf) cf.onclick=()=>{stageFilter="";tagFilter="";renderClients();};
   box.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>{openClient=b.dataset.open;render();});
 }
+let rstageFilter="";
+function renderRecruits(){
+  const q=query.trim(), all=state.clients.filter(isRecruit);
+  const list=all.filter(c=>(!q||[c.name,c.note,c.source,...(c.motives||[])].some(x=>(x||"").includes(q)))&&(!rstageFilter||String(c.rstage||1)===rstageFilter))
+    .sort((a,b)=>(b.rstage||1)-(a.rstage||1)||a.name.localeCompare(b.name,"zh-Hant"));
+  view.innerHTML=`${modeSeg()}
+    <input class="search" id="q" type="search" placeholder="搜尋增員對象、來源、動機或筆記" value="${esc(query)}" autocomplete="off">
+    <div class="seg" style="flex-wrap:wrap"><button data-rf="" aria-pressed="${!rstageFilter}">全部 ${all.length}</button>${Object.entries(RSTAGES).map(([k,v])=>`<button data-rf="${k}" aria-pressed="${k===rstageFilter}">${k} ${v.label} ${all.filter(c=>String(c.rstage||1)===k).length}</button>`).join("")}</div>
+    <h2>增員對象 <span class="count">${list.length}</span></h2>
+    <div class="section">${list.map(c=>`<button class="client" data-open="${c.id}"><span class="avatar st" style="--sc:${RSTAGES[c.rstage||1].color}">${c.rstage||1}</span>
+      <span class="meta"><b>${esc(c.name)}</b><span>${RSTAGES[c.rstage||1].label}${c.source?" · "+esc(c.source):""}${c.note?" · "+esc(c.note):""}</span>${(c.motives||[]).length?`<div class="ctags">${c.motives.map(x=>`<span class="ctag">${esc(x)}</span>`).join("")}</div>`:""}</span></button>`).join("")||`<div class="empty">${q||rstageFilter?"找不到符合的增員對象":"還沒有增員對象，按「＋」新增第一位。"}</div>`}</div>`;
+  bindModeSeg();
+  view.querySelectorAll("[data-rf]").forEach(b=>b.onclick=()=>{rstageFilter=b.dataset.rf;renderRecruits();});
+  const qi=document.getElementById("q");
+  qi.addEventListener("input",e=>{if(e.isComposing) return; query=qi.value; const pos=qi.selectionStart; renderRecruits(); const n=document.getElementById("q"); n.focus(); n.setSelectionRange(pos,pos);});
+  qi.addEventListener("compositionend",()=>{query=qi.value; const pos=qi.selectionStart; renderRecruits(); const n=document.getElementById("q"); n.focus(); n.setSelectionRange(pos,pos);});
+  view.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>{openClient=b.dataset.open;render();});
+}
+function recruitCardHTML(f,t){
+  const steps=flow(f.type), base=parseD(f.date), g=supersededBy(f);
+  return `<div class="card" style="gap:8px"><div class="row1 inline" style="flex-wrap:wrap"><span class="chip" style="--tc:var(--c-recruit);color:var(--tc);border-color:var(--tc)">${REVENTS[f.type]}</span><span style="margin-left:auto;font-family:var(--f-num);font-size:12px;color:var(--muted)">${f.type==="r_exam"?"考試 ":""}${fmtY(base)}</span></div>
+    ${g?`<div class="detail" style="font-weight:700">已進到「${REVENTS[g.type]}」，這個追蹤已停止</div>`:""}
+    <div class="steps">${steps.map(st=>{const n=st.day,k="fu:"+f.id+":"+n,dd=addDays(base,n),done=state.done[k];
+      return `<button class="step ${state.skipped[k]?"skip":done?"done":dd<=t?"due":""}" data-toggle="${k}" title="${esc(st.title)}">${n<0?"考前"+(-n)+"天":n===0?"當天":"第"+n+"天"} ${dd.getMonth()+1}/${dd.getDate()}${state.skipped[k]?" 略過":""}</button>`}).join("")}</div>
+    <div class="actions"><button class="btn small danger" data-delfu="${f.id}">刪除</button></div></div>`;
+}
+function renderRecruit(c){
+  const t=today(), id=c.id, fus=state.followups.filter(f=>f.clientId===id).sort((a,b)=>b.date.localeCompare(a.date));
+  const act=activeFuIds(), on=fus.filter(f=>act.has(f.id)), off=fus.filter(f=>!act.has(f.id));
+  view.innerHTML=`
+    <button class="backlink" id="back">‹ 返回</button>
+    <div class="card">
+      <div class="inline"><span class="avatar st" style="--sc:${RSTAGES[c.rstage||1].color}">${c.rstage||1}</span>
+        <div style="flex:1;min-width:0"><input class="nameinput" id="iName" value="${esc(c.name)}" aria-label="姓名" autocomplete="off"></div><span class="tag">增員</span></div>
+      <div class="field"><label>增員階段</label><div class="stagepick" id="rStage">${Object.entries(RSTAGES).map(([k,v])=>`<button type="button" data-rs="${k}" aria-pressed="${String(c.rstage||1)===k}" style="--sc:${v.color}"><b>${k}</b>${v.label}</button>`).join("")}</div></div>
+    </div>
+    <section class="section"><h2>增員追蹤</h2>
+      <div class="actions">${Object.entries(REVENTS).map(([k,v])=>`<button class="btn" data-radd="${k}">＋ ${v}</button>`).join("")}</div>
+      ${on.length?on.map(f=>recruitCardHTML(f,t)).join(""):`<div class="empty">目前沒有進行中的追蹤</div>`}
+      ${off.length?`<details><summary style="cursor:pointer;font-size:13px;font-weight:700;color:var(--muted);padding:4px 0">過去紀錄（${off.length} 筆）</summary><div class="section" style="margin-top:8px">${off.map(f=>recruitCardHTML(f,t)).join("")}</div></details>`:""}
+    </section>
+    <section class="section"><h2>增員對象資料</h2><div class="card">
+      <div class="field"><label for="rSrc">來源</label><select id="rSrc"><option value="">選擇來源</option>${RSOURCES.map(x=>`<option ${c.source===x?"selected":""}>${x}</option>`).join("")}</select></div>
+      <div class="field"><label>增員動機（可複選）</label><div class="tagpick" id="rMot">${RMOTIVES.map(x=>`<button type="button" data-mot="${esc(x)}" aria-pressed="${(c.motives||[]).includes(x)}">${esc(x)}</button>`).join("")}</div></div>
+      <div class="field"><label for="rNote">筆記</label><textarea id="rNote" rows="3" placeholder="例：目前做業務助理，想多一點收入">${esc(c.note||"")}</textarea></div>
+      <div class="saved" id="iSaved"></div>
+    </div></section>
+    <button class="btn danger" id="delC" style="align-self:flex-start">刪除這位增員對象</button>`;
+  const saved=()=>{const el=document.getElementById("iSaved"); if(el) el.textContent="已儲存 ✓ "+new Date().toTimeString().slice(0,5);};
+  document.getElementById("back").onclick=()=>{openClient=null;render();};
+  const nm=document.getElementById("iName");
+  nm.onchange=()=>{let v=nm.value.trim().replace(/\s+/g,"").replace(/[O○〇◯ｏ]/g,"Ｏ"); if(!v){nm.value=c.name;return;} if(!MASK.test(v)) v=autoMask(v); c.name=v; save(); renderRecruit(c); saved();};
+  view.querySelectorAll("[data-rs]").forEach(b=>b.onclick=()=>{c.rstage=+b.dataset.rs; save(); renderRecruit(c); toast("已改為「"+RSTAGES[c.rstage].label+"」");});
+  view.querySelectorAll("[data-radd]").forEach(b=>b.onclick=()=>recruitEventSheet(id,b.dataset.radd));
+  document.getElementById("rSrc").onchange=e=>{c.source=e.target.value; save(); saved();};
+  view.querySelectorAll("[data-mot]").forEach(b=>b.onclick=()=>{b.setAttribute("aria-pressed",b.getAttribute("aria-pressed")!=="true"); c.motives=[...view.querySelectorAll('[data-mot][aria-pressed="true"]')].map(x=>x.dataset.mot); save(); saved();});
+  const rn=document.getElementById("rNote"); let rt; rn.oninput=()=>{clearTimeout(rt); rt=setTimeout(()=>{c.note=rn.value.trim(); save(); saved();},500);};
+  view.querySelectorAll("[data-toggle]").forEach(b=>b.onclick=()=>{const k=b.dataset.toggle; if(state.done[k]){delete state.done[k];delete state.skipped[k];} else state.done[k]=Date.now(); save(); renderRecruit(c);});
+  view.querySelectorAll("[data-delfu]").forEach(b=>b.onclick=()=>confirmSheet("刪除這筆追蹤？","",()=>{state.followups=state.followups.filter(f=>f.id!==b.dataset.delfu); save(); renderRecruit(c);}));
+  document.getElementById("delC").onclick=()=>confirmSheet("刪除「"+c.name+"」？","這位增員對象的追蹤紀錄也會一起刪除。",()=>{state.clients=state.clients.filter(x=>x.id!==id); state.followups=state.followups.filter(f=>f.clientId!==id); save(); openClient=null; listMode="recruits"; tab="clients"; render(); toast("已刪除");});
+}
+function recruitEventSheet(cid,type){
+  const isExam=type==="r_exam", c=client(cid);
+  openSheet(`<h3>${REVENTS[type]}</h3>
+    <form id="rf" style="display:flex;flex-direction:column;gap:14px">
+      <div class="field"><label for="rd">${isExam?"考試日期":"日期"}</label><input id="rd" type="date" value="${ymd(today())}" ${isExam?"":`max="${ymd(today())}"`}></div>
+      ${isExam?`<p class="note" style="margin:0">考前一週和考完隔天會提醒你。</p>`:""}
+      <div class="actions"><button type="button" class="btn" data-close>取消</button><button class="btn primary" type="submit">儲存</button></div>
+    </form>`,()=>{
+    document.getElementById("rf").onsubmit=e=>{e.preventDefault(); const d=document.getElementById("rd").value; if(!d) return toast("請選擇日期");
+      state.followups.push({id:uid(),clientId:cid,type,date:d});
+      const before=c.rstage||1; if(RSTAGE_OF[type]>before) c.rstage=RSTAGE_OF[type];
+      save(); closeSheet(); openClient=null; listMode="recruits"; tab="clients"; query=""; render();
+      toast("已記錄"+(c.rstage!==before?"，階段改為「"+RSTAGES[c.rstage].label+"」":""));};
+  });
+}
+function recruitSheet(){
+  openSheet(`<h3>新增增員對象</h3>
+    <form id="nrf" style="display:flex;flex-direction:column;gap:14px">
+      <div class="field"><label for="rn">姓名</label><input id="rn" placeholder="例：陳Ｏ華" autocomplete="off"><span class="hint">儲存時會自動遮罩</span></div>
+      <div class="field"><label for="rsrc">來源</label><select id="rsrc"><option value="">選擇來源</option>${RSOURCES.map(x=>`<option>${x}</option>`).join("")}</select></div>
+      <div class="field"><label>增員動機（可複選）</label><div class="tagpick" id="nMot">${RMOTIVES.map(x=>`<button type="button" data-mot="${esc(x)}" aria-pressed="false">${esc(x)}</button>`).join("")}</div></div>
+      <div class="field"><label for="rev">剛剛發生什麼事？</label><select id="rev"><option value="">只建檔</option>${Object.entries(REVENTS).map(([k,v])=>`<option value="${k}" ${k==="r_interest"?"selected":""}>${v}</option>`).join("")}</select></div>
+      <div class="field" id="revDF"><label for="revd" id="revdL">日期</label><input id="revd" type="date" value="${ymd(today())}"></div>
+      <div class="field"><label for="rnote">筆記</label><textarea id="rnote" rows="2" placeholder="例：目前做業務助理，想多一點收入"></textarea></div>
+      <div class="actions"><button type="button" class="btn" data-close>取消</button><button class="btn primary" type="submit">儲存</button></div>
+    </form>`,()=>{
+    const ev=document.getElementById("rev");
+    const sync=()=>{document.getElementById("revDF").hidden=!ev.value; document.getElementById("revdL").textContent=ev.value==="r_exam"?"考試日期":"日期";};
+    ev.onchange=sync; sync();
+    document.querySelectorAll("#nMot [data-mot]").forEach(b=>b.onclick=()=>b.setAttribute("aria-pressed",b.getAttribute("aria-pressed")!=="true"));
+    document.getElementById("nrf").onsubmit=e=>{e.preventDefault();
+      let name=document.getElementById("rn").value.trim().replace(/\s+/g,"").replace(/[O○〇◯ｏ]/g,"Ｏ"); if(!name) return toast("請輸入姓名");
+      if(!MASK.test(name)) name=autoMask(name);
+      const id=uid(), type=ev.value;
+      const c={id,kind:"recruit",name,source:document.getElementById("rsrc").value,motives:[...document.querySelectorAll('#nMot [aria-pressed="true"]')].map(b=>b.dataset.mot),note:document.getElementById("rnote").value.trim(),rstage:type?RSTAGE_OF[type]:1};
+      state.clients.push(c);
+      if(type) state.followups.push({id:uid(),clientId:id,type,date:document.getElementById("revd").value||ymd(today())});
+      save(); closeSheet(); openClient=null; listMode="recruits"; tab="clients"; query=""; render(); toast("已新增增員對象："+name);};
+  });
+}
+function addChooser(){
+  openSheet(`<h3>要新增什麼？</h3>
+    <div class="actions" style="justify-content:stretch;flex-direction:column;gap:10px">
+      <button class="donebtn" id="chC">新增客戶</button>
+      <button class="donebtn" id="chR" style="background:var(--c-recruit)">新增增員對象</button>
+      <button class="btn" data-close>取消</button></div>`,()=>{
+    document.getElementById("chC").onclick=()=>{closeSheet(); clientSheet();};
+    document.getElementById("chR").onclick=()=>{closeSheet(); recruitSheet();};
+  });
+}
 function renderClient(id){
   const c=client(id); if(!c){openClient=null;return render();}
+  if(isRecruit(c)) return renderRecruit(c);
   const t=today();
   const fus=state.followups.filter(f=>f.clientId===id).sort((a,b)=>b.date.localeCompare(a.date));
   const pols=state.policies.filter(p=>p.clientId===id);
@@ -1233,7 +1394,7 @@ function openSheet(html,onReady){
   onReady&&onReady(root.querySelector(".sheet"));
 }
 /* 新增完行程後回到客戶名單，方便接著輸入下一位 */
-function goClientList(){openClient=null;tab="clients";query="";}
+function goClientList(){openClient=null;tab="clients";query="";listMode="clients";}
 function closeSheet(){root.innerHTML=""; unlockScroll();}
 /* ---------- 使用須知 ---------- */
 const TERMS_VER=1;
@@ -1579,7 +1740,7 @@ function copy(text,okMsg){
 }
 
 document.querySelectorAll("nav .tab").forEach(b=>b.onclick=()=>{tab=b.dataset.tab;openClient=null;render();});
-document.getElementById("fab").onclick=()=>clientSheet();
+document.getElementById("fab").onclick=()=>addChooser();
 document.addEventListener("visibilitychange",()=>{if(!document.hidden) render();});
 loadNews();
 if(state.termsVer!==TERMS_VER) setTimeout(()=>showTerms(true),0);
