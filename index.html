@@ -1210,6 +1210,7 @@ function recruitEventSheet(cid,type){
   });
 }
 function recruitSheet(){
+  if(!canAddPerson()) return;
   openSheet(`<h3>新增增員對象</h3>
     <form id="nrf" style="display:flex;flex-direction:column;gap:14px">
       <div class="field"><label for="rn">姓名</label><input id="rn" placeholder="例：陳Ｏ華" autocomplete="off"><span class="hint">儲存時會自動遮罩</span></div>
@@ -1235,6 +1236,7 @@ function recruitSheet(){
   });
 }
 function addChooser(){
+  if(!canAddPerson()) return;
   openSheet(`<h3>要新增什麼？</h3>
     <div class="actions" style="justify-content:stretch;flex-direction:column;gap:10px">
       <button class="donebtn" id="chC">新增客戶</button>
@@ -1367,6 +1369,49 @@ function renderClient(id){
     state.clients=state.clients.filter(x=>x.id!==id);state.followups=state.followups.filter(f=>f.clientId!==id);state.policies=state.policies.filter(p=>p.clientId!==id);
     save();openClient=null;tab="clients";render();toast("已刪除");});
 }
+
+/* ---------- 名單上限與啟用碼 ---------- */
+const FREE_LIMIT=100;
+const LIC_PUB={"kty":"EC","crv":"P-256","x":"QZcHJezF7R6Hqp2l0HG60CRx3nd3dbQMxv-OgQfUqN0","y":"CKJgdGEOc4EcRilOibDI50IOB9OCp7coCkAsLeDiMo4"};
+let licChecked=null;  /* 已驗證過的啟用碼 */
+function b64u(str){str=str.replace(/-/g,"+").replace(/_/g,"/"); while(str.length%4) str+="="; return Uint8Array.from(atob(str),ch=>ch.charCodeAt(0));}
+async function verifyLicense(code){
+  try{
+    const [p,sg]=String(code||"").trim().replace(/\s+/g,"").split(".");
+    if(!p||!sg) return null;
+    const key=await crypto.subtle.importKey("jwk",LIC_PUB,{name:"ECDSA",namedCurve:"P-256"},false,["verify"]);
+    const ok=await crypto.subtle.verify({name:"ECDSA",hash:"SHA-256"},key,b64u(sg),new TextEncoder().encode(p));
+    if(!ok) return null;
+    const data=JSON.parse(new TextDecoder().decode(b64u(p)));
+    return /^\d{4}-\d{2}-\d{2}$/.test(data.e||"")?data:null;
+  }catch(e){return null;}
+}
+function licValid(){const L=state.license; return !!(L&&licChecked===L.code&&L.exp>=ymd(today()));}
+function peopleCount(){return state.clients.length;}
+function canAddPerson(){
+  if(peopleCount()<FREE_LIMIT||licValid()) return true;
+  paywallSheet(); return false;
+}
+function paywallSheet(){
+  const L=state.license, expired=L&&licChecked===L.code&&L.exp<ymd(today());
+  openSheet(`<h3>免費版名單已滿</h3>
+    <p style="font-size:17px;font-weight:600;margin:4px 0 8px">名單超過上限，功能請付費解鎖</p>
+    <p class="note" style="margin:0 0 14px">目前名單 ${peopleCount()} 人（客戶＋增員），免費版最多 ${FREE_LIMIT} 人。已建檔的客戶和提醒都可以照常使用。${expired?"<br>你的啟用碼已在 "+esc(L.exp)+" 到期。":""}</p>
+    <div class="field"><label for="licIn">已經有啟用碼？</label><textarea id="licIn" rows="3" placeholder="貼上啟用碼" autocomplete="off" spellcheck="false"></textarea><span class="hint" id="licErr"></span></div>
+    <div class="actions"><button type="button" class="btn" data-close>關閉</button><button type="button" class="btn primary" id="licGo">啟用</button></div>`,()=>{
+    document.getElementById("licGo").onclick=()=>applyLicense(document.getElementById("licIn").value,document.getElementById("licErr"),()=>closeSheet());
+  });
+}
+async function applyLicense(code,errEl,done){
+  const d=await verifyLicense(code);
+  if(!d){errEl.textContent="啟用碼不正確，請確認有完整貼上"; errEl.style.color="var(--c-meet)"; return;}
+  if(d.e<ymd(today())){errEl.textContent="這組啟用碼已在 "+d.e+" 到期"; errEl.style.color="var(--c-meet)"; return;}
+  state.license={code:String(code).trim().replace(/\s+/g,""),exp:d.e}; licChecked=state.license.code; save();
+  if(done) done(); render(); toast("已啟用，有效到 "+d.e);
+}
+/* 開啟時重新驗證已存的啟用碼 */
+async function recheckLicense(){const L=state&&state.license; licChecked=null; if(L&&L.code){const d=await verifyLicense(L.code); if(d){licChecked=L.code; L.exp=d.e;}} if(tab==="settings") render();}
+recheckLicense();
 function renderSettings(){
   const S=state.settings;
   view.innerHTML=`
@@ -1375,6 +1420,12 @@ function renderSettings(){
       <div class="field"><label for="sTags">可選的標籤</label><input id="sTags" value="${esc(S.tags.join("、"))}"><span class="hint">用頓號或逗號分隔</span></div>
       <div class="actions"><button class="btn primary" type="submit">儲存標籤</button></div>
     </form>
+    <div class="card">
+      <h2>名單與方案</h2>
+      <p class="note" style="margin:0">目前名單 <b>${peopleCount()}</b> 人（客戶＋增員，同一人只算一次）。${licValid()?"已啟用付費版，有效到 "+esc(state.license.exp)+"。":"免費版上限 "+FREE_LIMIT+" 人。"}</p>
+      <div class="field" style="margin-top:10px"><label for="licSet">${licValid()?"更新啟用碼":"輸入啟用碼"}</label><textarea id="licSet" rows="2" placeholder="貼上啟用碼" autocomplete="off" spellcheck="false"></textarea><span class="hint" id="licSetErr"></span></div>
+      <div class="actions"><button class="btn" id="licSetGo">啟用</button></div>
+    </div>
     <div class="card">
       <h2>使用須知</h2>
       <p class="note" style="margin:0">資料存放方式、你的個資責任和記錄原則。${state.termsAt?"你在 "+fmtY(parseD(state.termsAt))+" 已閱讀。":""}</p>
@@ -1394,6 +1445,7 @@ function renderSettings(){
   document.getElementById("exp").onclick=()=>copy(JSON.stringify(state),"備份碼已複製");
   document.getElementById("imp").onclick=importSheet;
   document.getElementById("terms").onclick=()=>showTerms(false);
+  document.getElementById("licSetGo").onclick=()=>applyLicense(document.getElementById("licSet").value,document.getElementById("licSetErr"));
 }
 function bindCommon(){
   view.querySelectorAll("[data-copy]").forEach(b=>b.onclick=()=>copy(fillGreet(b.dataset.copy),"訊息已複製，可貼到 LINE"));
@@ -1472,6 +1524,7 @@ function autoMask(n){
   return n[0]+"Ｏ".repeat(n.length-2)+n[n.length-1];
 }
 function clientSheet(c){
+  if(!c&&!canAddPerson()) return;
   const isNew=!c; c=c||{name:"",bday:"",note:""};
   const bm=(c.bday||"").slice(0,2);
   openSheet(`<h3>${isNew?"新增客戶":"編輯客戶"}</h3>
@@ -1747,7 +1800,7 @@ function importSheet(){
     document.getElementById("impGo").onclick=()=>{
       try{const s=JSON.parse(document.getElementById("impT").value);
         if(!Array.isArray(s.clients)) throw 0;
-        state=s; save(); state=load(); closeSheet(); tab="today"; render(); toast("已還原 "+state.clients.length+" 位客戶");
+        state=s; save(); state=load(); recheckLicense(); closeSheet(); tab="today"; render(); toast("已還原 "+state.clients.length+" 位客戶");
       }catch(e){document.getElementById("impE").textContent="備份碼格式不正確，請確認完整複製。";}
     };
   });
