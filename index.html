@@ -363,6 +363,12 @@ function load(){
   /* 新增的預設標籤補進舊資料（每個只補一次，使用者刪掉後不會再加回來） */
   s.settings.addedTags=s.settings.addedTags||[];
   for(const t of ["有家庭"]) if(!s.settings.addedTags.includes(t)){ if(!s.settings.tags.includes(t)) s.settings.tags.splice(Math.max(0,s.settings.tags.indexOf("有小孩")),0,t); s.settings.addedTags.push(t); }
+  /* 增員流程改版：說明會→參加 OPP，階段重新對應 */
+  if((s.rVer||1)<2){
+    (s.followups||[]).forEach(f=>{if(f.type==="r_seminar") f.type="r_opp";});
+    (s.clients||[]).forEach(c=>{if(c.rstage===3) c.rstage=2; else if(c.rstage===4) c.rstage=3;});
+    s.rVer=2;
+  }
   return s;
 }
 function save(){try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){toast("無法儲存：瀏覽器封鎖了本機儲存");}}
@@ -433,9 +439,12 @@ const TYPES={
   pay:{label:"繳費提醒",color:"var(--c-anni)"},
   claim:{label:"理賠追蹤",color:"var(--c-claim)"},
   r_interest:{label:"增員追蹤",color:"var(--c-recruit)"},
-  r_seminar:{label:"增員追蹤",color:"var(--c-recruit)"},
   r_interview:{label:"增員追蹤",color:"var(--c-recruit)"},
-  r_exam:{label:"增員追蹤",color:"var(--c-recruit)"}
+  r_trial:{label:"增員追蹤",color:"var(--c-recruit)"},
+  r_exam:{label:"增員追蹤",color:"var(--c-recruit)"},
+  r_opp:{label:"增員追蹤",color:"var(--c-recruit)"},
+  r_soft:{label:"增員追蹤",color:"var(--c-recruit)"},
+  r_train:{label:"增員追蹤",color:"var(--c-recruit)"}
 };
 const RIDER={none:"無",exclusion:"批註（除外責任）",loading:"加費",both:"批註＋加費"};
 function client(id){return state.clients.find(c=>c.id===id)}
@@ -450,7 +459,7 @@ function stageHTML(c){if(appMode==="recruit"&&isRecruit(c)){const r=c.rstage||1;
 const st=c.stage||"D";return `<span class="stage" style="--sc:${STAGES[st].color}" title="${st}級：${STAGES[st].label}">${st}</span>`}
 function stagePick(id,cur){return `<div class="stagepick" id="${id}">${Object.entries(STAGES).map(([k,v])=>`<button type="button" data-stage="${k}" aria-pressed="${k===cur}" style="--sc:${v.color}"><b>${k}</b>${v.label}</button>`).join("")}</div>`}
 /* 同一位客戶之後有更進一步（或同一階段較新）的紀錄，較早的見面／建議書追蹤就停止 */
-const FLOW_RANK={meet:1,proposal:2,deal:3,r_interest:11,r_seminar:12,r_interview:13,r_exam:14};
+const FLOW_RANK={meet:1,proposal:2,deal:3,r_interest:11,r_interview:12,r_trial:13,r_exam:14};
 function supersededBy(f){
   if(!(f.type in FLOW_RANK)||f.type==="deal"||f.type==="r_exam") return null;
   const idx=state.followups.indexOf(f), d=f.date;
@@ -459,29 +468,25 @@ function supersededBy(f){
     (FLOW_RANK[g.type]>FLOW_RANK[f.type]||(g.type===f.type&&(g.type!=="meet"||g.track)))&&
     (g.date>d||(g.date===d&&i>idx)))||null;
 }
-const FU_LABEL={meet:"見面",proposal:"給建議書",deal:"成交",r_interest:"聊完有興趣",r_seminar:"說明會",r_interview:"面談",r_exam:"考試"};
+const FU_LABEL={meet:"見面",proposal:"給建議書",deal:"成交",r_interest:"增員興趣激發",r_interview:"面談",r_trial:"早會＆工作體驗",r_exam:"綁定＆報名考照",r_opp:"參加 OPP",r_soft:"軟性活動",r_train:"定期訓練"};
 function isFollow(type){return type in FU_LABEL}
 /* ---------- 增員 ---------- */
-const RSTAGES={1:{label:"剛認識",color:"var(--muted)"},2:{label:"有興趣",color:"var(--c-anni)"},3:{label:"參加說明會",color:"var(--c-prop)"},4:{label:"面談中",color:"var(--c-recruit)"},5:{label:"報名考照／到職",color:"var(--c-deal)"}};
-const RSTAGE_OF={r_interest:2,r_seminar:3,r_interview:4,r_exam:5};
-const REVENTS={r_interest:"剛聊完有興趣",r_seminar:"參加完說明會",r_interview:"面談後",r_exam:"報名考照"};
+const RSTAGES={1:{label:"剛認識",color:"var(--muted)"},2:{label:"興趣激發",color:"var(--c-anni)"},3:{label:"面談",color:"var(--c-prop)"},4:{label:"早會／工作體驗",color:"var(--c-recruit)"},5:{label:"綁定／報名考照",color:"var(--c-deal)"}};
+const RSTAGE_OF={r_interest:2,r_interview:3,r_trial:4,r_exam:5};
+/* 主要流程（會推進階段）＋其他活動（不改階段） */
+const RMAIN=["r_interest","r_interview","r_trial","r_exam"], RSIDE=["r_opp","r_soft","r_train"];
+const REVENTS={r_interest:"增員興趣激發",r_interview:"主管或自己面談",r_trial:"開早會＆工作體驗",r_exam:"綁定＆報名考照",r_opp:"參加 OPP",r_soft:"軟性活動",r_train:"定期訓練"};
+function reventOptions(sel){return `<optgroup label="增員流程">${RMAIN.map(k=>`<option value="${k}" ${k===sel?"selected":""}>${REVENTS[k]}</option>`).join("")}</optgroup><optgroup label="其他活動">${RSIDE.map(k=>`<option value="${k}" ${k===sel?"selected":""}>${REVENTS[k]}</option>`).join("")}</optgroup>`}
 const RMOTIVES=["想增加收入","時間自由","想轉換跑道","想幫助家人","想自己當老闆","喜歡跟人接觸"];
 const RSOURCES=["朋友介紹","客戶轉介","社群","緣故","其他"];
 const RFLOWS={
-  r_interest:[
-    {day:0,title:"謝謝他願意聽",tip:"不急著邀約，先讓他覺得沒有壓力。",tpl:"{name}你好，今天謝謝你願意花時間聽我分享這份工作，有任何想問的都可以直接問我，不用有壓力！"},
-    {day:3,title:"分享一個同事的轉職故事",tip:"挑一個背景跟他相近的同事故事，比講制度更有說服力。",tpl:"{name}你好，分享一個我同事的故事：他原本是（原本的工作），轉來做這份工作後（改變）。給你參考看看～"},
-    {day:7,title:"邀請參加說明會",tip:"給兩個時間，不問要不要。",tpl:"{name}你好，我們{next1}或{next2}有一場說明會，大約一個小時，可以更完整了解這份工作，你哪天比較方便？"}],
-  r_seminar:[
-    {day:1,title:"問他最有印象的是什麼",tip:"讓他自己說出有興趣的點。",tpl:"{name}你好，謝謝你昨天來參加說明會！想問你，聽完印象最深的是哪一部分？"},
-    {day:3,title:"回答他的疑問",tip:"把他在說明會提到的疑問整理好再回覆。",tpl:"{name}你好，上次你提到（他的疑問），我幫你整理了一下：（說明）"},
-    {day:5,title:"約面談",tip:"約主管一起面談，給兩個時間。",tpl:"{name}你好，想約你跟我們主管聊聊，更了解這份工作適不適合你。{next1}或{next2}哪天方便？"}],
-  r_interview:[
-    {day:2,title:"關心他的想法",tip:"先聽他還在考慮什麼，不要急著催。",tpl:"{name}你好，前天面談完，你自己覺得怎麼樣？有沒有什麼還在考慮的地方？"},
-    {day:7,title:"確認要不要報名考照",tip:"主動幫他準備報名資料，降低門檻。",tpl:"{name}你好，想跟你確認一下，你有打算報名這次的證照考試嗎？需要的話我幫你準備報名資料。"}],
-  r_exam:[
-    {day:-7,title:"考前一週提醒準備",tip:"關心準備進度，給他信心。",tpl:"{name}你好，下週就要考試了，準備得還順利嗎？有不懂的地方隨時問我，加油！"},
-    {day:1,title:"關心考試結果",tip:"不管結果如何，先肯定他的努力。",tpl:"{name}你好，昨天考試辛苦了！感覺怎麼樣？"}]
+  r_interest:[{day:7,title:"邀請參加 OPP 或約面談",tip:"一週後再聯絡，給兩個時間，不問要不要。",tpl:"{name}你好，上次跟你聊到這份工作，這禮拜有沒有再想一想？我們{next1}或{next2}有一場事業說明會（OPP），也可以約主管跟你喝杯咖啡聊聊，你覺得哪個比較方便？"}],
+  r_interview:[{day:7,title:"邀請來早會、體驗一天",tip:"讓他實際感受團隊氣氛，比講制度更有說服力。",tpl:"{name}你好，上次面談完，想邀請你來我們的早會看看，實際感受一下團隊氣氛，也可以跟著體驗一天的工作。{next1}或{next2}你哪天方便？"}],
+  r_trial:[{day:7,title:"聊體驗心得、談綁定和考照",tip:"先聽他的感受，再主動幫他準備報名資料，降低門檻。",tpl:"{name}你好，上次來早會和體驗工作，你自己感覺怎麼樣？如果想試試看，我幫你安排報名證照考試，準備資料我陪你一起弄。"}],
+  r_exam:[{day:7,title:"關心準備進度",tip:"關心進度、給他信心，有問題馬上幫他解決。",tpl:"{name}你好，報名完一個禮拜了，最近準備得還順利嗎？有不懂的地方隨時問我，我們一起加油！"}],
+  r_opp:[{day:7,title:"問他 OPP 聽完的想法",tip:"讓他自己說出有興趣的點。",tpl:"{name}你好，上週謝謝你來參加說明會！想問你，聽完印象最深的是哪一部分？有任何疑問都可以直接問我。"}],
+  r_soft:[{day:7,title:"活動後的關心",tip:"不談工作，維持關係，順便約下次活動。",tpl:"{name}你好，上週的活動玩得開心嗎？最近一切都好嗎？下次有類似的活動再約你一起～"}],
+  r_train:[{day:7,title:"訓練後的關心",tip:"問他哪裡卡住，陪他一起解決。",tpl:"{name}你好，上週訓練的內容有沒有哪裡想再多了解的？有遇到問題隨時找我，我們一起討論。"}]
 };
 function isRecruit(c){return !!(c&&c.roleRecruit)}
 function isClientRole(c){return !!(c&&c.roleClient)}
@@ -901,23 +906,24 @@ function monthStatsHTML(){
 let statsYear=null;
 function rmetrics(st,en){const fs=state.followups.filter(f=>{const d=parseD(f.date);return d>=st&&d<en&&f.type.startsWith("r_")&&client(f.clientId);});
   const n=t=>new Set(fs.filter(f=>f.type===t).map(f=>f.clientId)).size;
-  return {interest:n("r_interest"),seminar:n("r_seminar"),interview:n("r_interview"),exam:n("r_exam")};}
+  return {interest:n("r_interest"),interview:n("r_interview"),trial:n("r_trial"),exam:n("r_exam"),opp:n("r_opp"),soft:n("r_soft"),train:n("r_train")};}
 function recruitPeriodHTML(){
   const {Y,mo}=curPeriod(), [st,en]=monthRange(Y,mo), [pst,pen]=monthRange(Y,mo-1), r=rmetrics(st,en), pr=rmetrics(pst,pen);
   const pc=(a,b)=>b?Math.round(a/b*100)+"%":"—";
-  const tiles=[["有興趣",r.interest,pr.interest],["說明會",r.seminar,pr.seminar],["面談",r.interview,pr.interview],["報名考照",r.exam,pr.exam]];
+  const tiles=[["興趣激發",r.interest,pr.interest],["面談",r.interview,pr.interview],["早會體驗",r.trial,pr.trial],["報名考照",r.exam,pr.exam]];
   return `<section class="section"><h2>本期增員 <span style="font-weight:400;letter-spacing:0">${md(st)}～${md(new Date(en-864e5))}</span></h2>
     <button class="mlink" id="goStats" style="display:flex;flex-direction:column;gap:8px"><div class="mstats">${tiles.map(([l,v,pv])=>`<div class="mstat"><b><i class="sw" style="background:var(--c-recruit)"></i>${v}</b><span>${l}人數</span><small>上個月 ${pv} 人</small></div>`).join("")}</div>
-    <div class="rates"><div class="rrow" style="grid-template-columns:minmax(0,1.1fr) repeat(3,minmax(0,1fr))"><div class="rlabel"><b>本月</b><small>分母：有興趣人數</small></div><div class="rcell"><b>${pc(r.seminar,r.interest)}</b><small>說明會率</small></div><div class="rcell"><b>${pc(r.interview,r.interest)}</b><small>面談率</small></div><div class="rcell"><b>${pc(r.exam,r.interest)}</b><small>報名率</small></div></div></div></button>
+    <div class="rates"><div class="rrow" style="grid-template-columns:minmax(0,1.1fr) repeat(3,minmax(0,1fr))"><div class="rlabel"><b>本月</b><small>分母：興趣激發人數</small></div><div class="rcell"><b>${pc(r.interview,r.interest)}</b><small>面談率</small></div><div class="rcell"><b>${pc(r.trial,r.interest)}</b><small>體驗率</small></div><div class="rcell"><b>${pc(r.exam,r.interest)}</b><small>報名率</small></div></div></div>
+    <div style="font-size:12px;color:var(--muted);text-align:left">其他活動：OPP ${r.opp} 人・軟性活動 ${r.soft} 人・定期訓練 ${r.train} 人</div></button>
     <span class="hint" style="font-size:12px;color:var(--muted);text-align:right">看全年 ›</span></section>`;
 }
 function recruitStatsHTML(months){
   if(!state.clients.some(isRecruit)) return "";
   const rows=months.filter(x=>x.mt).map(x=>({m:x.m,r:rmetrics(x.st,x.en)}));
   const pc=(a,b)=>b?Math.round(a/b*100)+"%":"—";
-  return `<h2>增員</h2><div style="overflow-x:auto"><table class="stbl"><thead><tr><th>月份</th><th>有興趣</th><th>說明會</th><th>面談</th><th>報名考照</th><th>說明會率</th><th>面談率</th><th>報名率</th></tr></thead>
-    <tbody>${rows.map(x=>`<tr><td>${x.m} 月</td><td>${x.r.interest}</td><td>${x.r.seminar}</td><td>${x.r.interview}</td><td>${x.r.exam}</td><td>${pc(x.r.seminar,x.r.interest)}</td><td>${pc(x.r.interview,x.r.interest)}</td><td>${pc(x.r.exam,x.r.interest)}</td></tr>`).join("")}</tbody></table></div>
-    <p class="note" style="margin:0;font-size:12px">人數都是不重複的人；說明會率、面談率、報名率的分母是「有興趣」人數。</p>`;
+  return `<h2>增員</h2><div style="overflow-x:auto"><table class="stbl"><thead><tr><th>月份</th><th>興趣激發</th><th>面談</th><th>早會體驗</th><th>報名考照</th><th>面談率</th><th>體驗率</th><th>報名率</th><th>OPP</th><th>軟性活動</th><th>定期訓練</th></tr></thead>
+    <tbody>${rows.map(x=>`<tr><td>${x.m} 月</td><td>${x.r.interest}</td><td>${x.r.interview}</td><td>${x.r.trial}</td><td>${x.r.exam}</td><td>${pc(x.r.interview,x.r.interest)}</td><td>${pc(x.r.trial,x.r.interest)}</td><td>${pc(x.r.exam,x.r.interest)}</td><td>${x.r.opp}</td><td>${x.r.soft}</td><td>${x.r.train}</td></tr>`).join("")}</tbody></table></div>
+    <p class="note" style="margin:0;font-size:12px">人數都是不重複的人；面談率、體驗率、報名率的分母是「興趣激發」人數。</p>`;
 }
 function renderStats(){
   const cur=curPeriod(); if(statsYear==null) statsYear=cur.Y;
@@ -991,8 +997,8 @@ function renderToday(){
   for(const k of allDue){const id=k.c.id; if(id in seen) seen[id]++; else {seen[id]=0; due.push(k);}}
   for(const k of due) k.moreLater=seen[k.c.id];
   const counts={}; for(const k of due){const g=k.type==="appt"||k.type==="visit"?"meet":k.type==="deliver"?"deal":k.type.startsWith("r_")?"r_interest":k.type; counts[g]=(counts[g]||0)+1;}
-  const SHORT={meet:"見面",proposal:"建議書",deal:"成交",anni:"週年",age:"跳歲",rider:"批註加費",wait:"等待期",fund:"基金進場",appt:"填時間",visit:"見面行程",claim:"理賠",deliver:"送保單",promo:"健康優惠",pay:"繳費",r_interest:"增員",r_seminar:"增員",r_interview:"增員",r_exam:"增員"};
-  const sum=Object.entries(TYPES).filter(([k])=>k!=="appt"&&k!=="visit"&&!/^r_(seminar|interview|exam)$/.test(k)&&counts[k]).map(([k,v])=>`<div class="sum" style="color:${v.color}"><b>${counts[k]||0}</b><span>${SHORT[k]}</span></div>`).join("");
+  const SHORT={meet:"見面",proposal:"建議書",deal:"成交",anni:"週年",age:"跳歲",rider:"批註加費",wait:"等待期",fund:"基金進場",appt:"填時間",visit:"見面行程",claim:"理賠",deliver:"送保單",promo:"健康優惠",pay:"繳費",r_interest:"增員"};
+  const sum=Object.entries(TYPES).filter(([k])=>k!=="appt"&&k!=="visit"&&!/^r_(?!interest$)/.test(k)&&counts[k]).map(([k,v])=>`<div class="sum" style="color:${v.color}"><b>${counts[k]||0}</b><span>${SHORT[k]}</span></div>`).join("");
   view.innerHTML=`
     ${state.opps.filter(o=>!o.done).length?`<div class="banner"><span>早會商機還有 <b>${state.opps.filter(o=>!o.done).length}</b> 筆未處理</span><button class="btn small" id="goOpps">查看</button></div>`:""}
     ${state.seeded?`<div class="banner"><span>目前顯示的是<b>範例客戶</b>，看懂之後可以一鍵清除。</span><button class="btn small" id="clearSeed">清除範例</button></div>`:""}
@@ -1149,7 +1155,7 @@ function renderRecruits(){
 }
 function recruitCardHTML(f,t){
   const steps=flow(f.type), base=parseD(f.date), g=supersededBy(f);
-  return `<div class="card" style="gap:8px"><div class="row1 inline" style="flex-wrap:wrap"><span class="chip" style="--tc:var(--c-recruit);color:var(--tc);border-color:var(--tc)">${REVENTS[f.type]}</span><span style="margin-left:auto;font-family:var(--f-num);font-size:12px;color:var(--muted)">${f.type==="r_exam"?"考試 ":""}${fmtY(base)}</span></div>
+  return `<div class="card" style="gap:8px"><div class="row1 inline" style="flex-wrap:wrap"><span class="chip" style="--tc:var(--c-recruit);color:var(--tc);border-color:var(--tc)">${REVENTS[f.type]}</span><span style="margin-left:auto;font-family:var(--f-num);font-size:12px;color:var(--muted)">${fmtY(base)}</span></div>
     ${g?`<div class="detail" style="font-weight:700">已進到「${REVENTS[g.type]}」，這個追蹤已停止</div>`:""}
     <div class="steps">${steps.map(st=>{const n=st.day,k="fu:"+f.id+":"+n,dd=addDays(base,n),done=state.done[k];
       return `<button class="step ${state.skipped[k]?"skip":done?"done":dd<=t?"due":""}" data-toggle="${k}" title="${esc(st.title)}">${n<0?"考前"+(-n)+"天":n===0?"當天":"第"+n+"天"} ${dd.getMonth()+1}/${dd.getDate()}${state.skipped[k]?" 略過":""}</button>`}).join("")}</div>
@@ -1166,7 +1172,8 @@ function renderRecruit(c){
       <div class="field"><label>增員階段</label><div class="stagepick" id="rStage">${Object.entries(RSTAGES).map(([k,v])=>`<button type="button" data-rs="${k}" aria-pressed="${String(c.rstage||1)===k}" style="--sc:${v.color}"><b>${k}</b>${v.label}</button>`).join("")}</div></div>
     </div>
     <section class="section"><h2>增員追蹤</h2>
-      <div class="actions">${Object.entries(REVENTS).map(([k,v])=>`<button class="btn" data-radd="${k}">＋ ${v}</button>`).join("")}</div>
+      <div class="actions">${RMAIN.map(k=>`<button class="btn" data-radd="${k}">＋ ${REVENTS[k]}</button>`).join("")}</div>
+      <div class="actions" style="margin-top:-4px">${RSIDE.map(k=>`<button class="btn small" data-radd="${k}">＋ ${REVENTS[k]}</button>`).join("")}</div>
       ${on.length?on.map(f=>recruitCardHTML(f,t)).join(""):`<div class="empty">目前沒有進行中的追蹤</div>`}
       ${off.length?`<details><summary style="cursor:pointer;font-size:13px;font-weight:700;color:var(--muted);padding:4px 0">過去紀錄（${off.length} 筆）</summary><div class="section" style="margin-top:8px">${off.map(f=>recruitCardHTML(f,t)).join("")}</div></details>`:""}
     </section>
@@ -1195,11 +1202,11 @@ function renderRecruit(c){
     :confirmSheet("刪除「"+c.name+"」？","這位增員對象的追蹤紀錄也會一起刪除。",()=>{state.clients=state.clients.filter(x=>x.id!==id); state.followups=state.followups.filter(f=>f.clientId!==id); save(); openClient=null; tab="clients"; render(); toast("已刪除");});
 }
 function recruitEventSheet(cid,type){
-  const isExam=type==="r_exam", c=client(cid);
+  const c=client(cid);
   openSheet(`<h3>${REVENTS[type]}</h3>
     <form id="rf" style="display:flex;flex-direction:column;gap:14px">
-      <div class="field"><label for="rd">${isExam?"考試日期":"日期"}</label><input id="rd" type="date" value="${ymd(today())}" ${isExam?"":`max="${ymd(today())}"`}></div>
-      ${isExam?`<p class="note" style="margin:0">考前一週和考完隔天會提醒你。</p>`:""}
+      <div class="field"><label for="rd">日期</label><input id="rd" type="date" value="${ymd(today())}" max="${ymd(today())}"></div>
+      <p class="note" style="margin:0">一個禮拜後會提醒你追蹤。${RSTAGE_OF[type]?"":"這是其他活動，不會改變增員階段。"}</p>
       <div class="actions"><button type="button" class="btn" data-close>取消</button><button class="btn primary" type="submit">儲存</button></div>
     </form>`,()=>{
     document.getElementById("rf").onsubmit=e=>{e.preventDefault(); const d=document.getElementById("rd").value; if(!d) return toast("請選擇日期");
@@ -1216,20 +1223,20 @@ function recruitSheet(){
       <div class="field"><label for="rn">姓名</label><input id="rn" placeholder="例：陳Ｏ華" autocomplete="off"><span class="hint">儲存時會自動遮罩</span></div>
       <div class="field"><label for="rsrc">來源</label><select id="rsrc"><option value="">選擇來源</option>${RSOURCES.map(x=>`<option>${x}</option>`).join("")}</select></div>
       <div class="field"><label>增員動機（可複選）</label><div class="tagpick" id="nMot">${RMOTIVES.map(x=>`<button type="button" data-mot="${esc(x)}" aria-pressed="false">${esc(x)}</button>`).join("")}</div></div>
-      <div class="field"><label for="rev">剛剛發生什麼事？</label><select id="rev"><option value="">只建檔</option>${Object.entries(REVENTS).map(([k,v])=>`<option value="${k}" ${k==="r_interest"?"selected":""}>${v}</option>`).join("")}</select></div>
+      <div class="field"><label for="rev">剛剛發生什麼事？</label><select id="rev"><option value="">只建檔</option>${reventOptions("r_interest")}</select></div>
       <div class="field" id="revDF"><label for="revd" id="revdL">日期</label><input id="revd" type="date" value="${ymd(today())}"></div>
       <div class="field"><label for="rnote">筆記</label><textarea id="rnote" rows="2" placeholder="例：目前做業務助理，想多一點收入"></textarea></div>
       <div class="actions"><button type="button" class="btn" data-close>取消</button><button class="btn primary" type="submit">儲存</button></div>
     </form>`,()=>{
     const ev=document.getElementById("rev");
-    const sync=()=>{document.getElementById("revDF").hidden=!ev.value; document.getElementById("revdL").textContent=ev.value==="r_exam"?"考試日期":"日期";};
+    const sync=()=>{document.getElementById("revDF").hidden=!ev.value; };
     ev.onchange=sync; sync();
     document.querySelectorAll("#nMot [data-mot]").forEach(b=>b.onclick=()=>b.setAttribute("aria-pressed",b.getAttribute("aria-pressed")!=="true"));
     document.getElementById("nrf").onsubmit=e=>{e.preventDefault();
       let name=document.getElementById("rn").value.trim().replace(/\s+/g,"").replace(/[O○〇◯ｏ]/g,"Ｏ"); if(!name) return toast("請輸入姓名");
       if(!MASK.test(name)) name=autoMask(name);
       const id=uid(), type=ev.value;
-      const c={id,kind:"recruit",roleRecruit:true,roleClient:false,name,source:document.getElementById("rsrc").value,motives:[...document.querySelectorAll('#nMot [aria-pressed="true"]')].map(b=>b.dataset.mot),note:document.getElementById("rnote").value.trim(),rstage:type?RSTAGE_OF[type]:1};
+      const c={id,kind:"recruit",roleRecruit:true,roleClient:false,name,source:document.getElementById("rsrc").value,motives:[...document.querySelectorAll('#nMot [aria-pressed="true"]')].map(b=>b.dataset.mot),note:document.getElementById("rnote").value.trim(),rstage:RSTAGE_OF[type]||1};
       state.clients.push(c);
       if(type) state.followups.push({id:uid(),clientId:id,type,date:document.getElementById("revd").value||ymd(today())});
       save(); closeSheet(); openClient=null; listMode="recruits"; tab="clients"; query=""; render(); toast("已新增增員對象："+name);};
