@@ -1355,7 +1355,7 @@ function claimSheet(clientId){
 const COMBOS={ip:{label:"激發興趣＋給建議書",base:"proposal"},ipd:{label:"激發興趣＋給建議書＋簽約",base:"deal"}};
 function baseType(v){return COMBOS[v]?COMBOS[v].base:v}
 /* ---------- 聊天主題與新聞素材（news.json 每週一自動更新） ---------- */
-const TOPICS={cancer:"癌症治療",retire:"退休現金流",estate:"房地產活化"};
+const TOPICS={cancer:"癌症治療",retire:"退休現金流",estate:"房地產活化",young:"年輕人現金流"};
 const NEWS_KEY="agentReminder.news";
 let NEWS=(()=>{try{return JSON.parse(localStorage.getItem(NEWS_KEY))||null}catch(e){return null}})();
 function loadNews(){
