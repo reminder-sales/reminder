@@ -932,7 +932,7 @@ function newsHTML(){
   return `<details class="section newsbox" id="newsBox" ${newsOpen?"open":""}><summary><span class="nb-t">新聞素材<small>${NEWS&&NEWS.updated?"更新："+esc(NEWS.updated):"每週一更新"}</small></span><span class="nb-btn">${newsOpen?"收合 ▲":"展開 ▼"}</span></summary>
     <div class="section" style="margin-top:8px">
     <div class="seg" style="flex-wrap:wrap">${Object.entries(TOPICS).map(([k,v])=>`<button data-nt="${k}" aria-pressed="${k===newsTopic}">${v}</button>`).join("")}</div>
-    ${items.length?items.map(a=>`<article class="opp"><div class="meta">${esc(a.source||"")}${a.date?" · "+esc(a.date):""}</div>
+    ${items.length?items.map(a=>`<article class="opp"><div class="meta">${a.pinned?'<span class="ctag" style="margin-right:6px">官方統計</span>':""}${esc(a.source||"")}${a.date?" · "+esc(a.date):""}</div>
       <a class="txt" href="${esc(a.url)}" target="_blank" rel="noopener" style="color:var(--accent);font-weight:700">${esc(a.title)}</a>
       ${a.summary?`<div class="detail">${esc(a.summary)}</div>`:""}
       <div class="actions"><button class="btn small" data-copy="${esc(a.title+"\n"+a.url)}">複製連結</button></div></article>`).join(""):`<div class="empty">還沒有新聞素材，連上網路後會自動載入。</div>`}
@@ -1365,7 +1365,7 @@ function topicPick(id,cur){return `<div class="field"><label>這次主要聊的�
 function bindTopicPick(id){const el=document.getElementById(id); if(!el) return; el.querySelectorAll("[data-topic]").forEach(b=>b.onclick=()=>{const on=b.getAttribute("aria-pressed")==="true"; el.querySelectorAll("[data-topic]").forEach(x=>x.setAttribute("aria-pressed","false")); if(!on) b.setAttribute("aria-pressed","true");});}
 function readTopic(id){const b=document.querySelector(`#${id} [aria-pressed="true"]`);return b?b.dataset.topic:undefined}
 function clientTopic(c,f){if(f&&f.topic) return f.topic; const g=state.followups.filter(x=>x.clientId===c.id&&x.topic).sort((a,b)=>b.date.localeCompare(a.date))[0]; return g&&g.topic}
-function pickNews(c,topic){const items=(NEWS&&NEWS.topics&&NEWS.topics[topic])||[]; const sent=c.sentNews||[]; return items.find(a=>!sent.includes(a.url))||items[0]||null}
+function pickNews(c,topic){const items=((NEWS&&NEWS.topics&&NEWS.topics[topic])||[]).filter(a=>!a.pinned);  /* 官方統計資料不自動附給客戶 */ const sent=c.sentNews||[]; return items.find(a=>!sent.includes(a.url))||items[0]||null}
 function comboExtras(combo,clientId,date,item){
   if(!COMBOS[combo]) return [];
   const out=[{id:uid(),clientId,type:"meet",date,interest:true,track:false}];
