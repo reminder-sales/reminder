@@ -992,7 +992,7 @@ function renderToday(){
   view.innerHTML=`
     ${state.opps.filter(o=>!o.done).length?`<div class="banner"><span>早會商機還有 <b>${state.opps.filter(o=>!o.done).length}</b> 筆未處理</span><button class="btn small" id="goOpps">查看</button></div>`:""}
     ${state.seeded?`<div class="banner"><span>目前顯示的是<b>範例客戶</b>，看懂之後可以一鍵清除。</span><button class="btn small" id="clearSeed">清除範例</button></div>`:""}
-    ${appMode==="recruit"?`<div class="modebar"><span>目前是增員模式：只顯示增員對象的提醒和統計</span><button id="backSales">切回客戶</button></div>${recruitPeriodHTML()}`:monthStatsHTML()}
+    ${appMode==="recruit"?recruitPeriodHTML():monthStatsHTML()}
     <section class="section"><h2>今天要聯絡 <span class="count">${due.length}</span></h2>
       ${sum?`<div class="summary">${sum}</div>`:""}
       ${due.length?due.map(taskHTML).join(""):`<div class="empty">今天沒有待辦。<br>見完客戶後按下方「＋」新增。</div>`}
