@@ -2,22 +2,102 @@
   "updated": "2026-12-03",
   "topics": {
     "cancer": [
-      {"title": "癌症治療費用大解析：達文西手術、化療、標靶藥物到免疫療法（2026更新）", "source": "SmartBeb 買保險", "date": "2026", "url": "https://www.smartbeb.com.tw/article/Cancer/id/989", "summary": "整理化療、標靶、免疫治療的健保給付條件與自費金額範圍。"},
-      {"title": "2026 癌症治療費用一覽：化療、標靶、免疫治療要多少？健保與自費差異解析", "source": "InsFeel 保險感", "date": "2026", "url": "https://www.insfeel.com.tw/article/%E7%99%8C%E7%97%87%E8%8A%B1%E8%B2%BB-%E5%8C%96%E7%99%82-%E6%94%BE%E7%99%82-%E6%89%8B%E8%A1%93", "summary": "比較各種治療方式的健保給付與自費差異，標靶藥不符健保條件時每月自費約 5～20 萬。"},
-      {"title": "乳癌化療費用要多少？健保給付與自費項目總覽（2026）", "source": "高醫乳房外科", "date": "2026", "url": "https://kmuh-breast-oncology-surgery.com/chemotherapy-care/breast-cancer-chemotherapy-cost/", "summary": "醫院端整理乳癌化療的健保給付範圍與常見自費項目。"},
-      {"title": "婦癌自費藥物費用計算：標靶、免疫、ADC 一個月多少錢？", "source": "李國宇醫師", "date": "2026", "url": "https://www.drkylee.com/health-education/therapy/drug-cost", "summary": "醫師整理婦癌常見自費藥物每月花費，附互動計算器。"}
+      {
+        "title": "全民健康保險重大傷病證明有效領證統計表（115年7月，PDF）",
+        "source": "衛生福利部中央健康保險署",
+        "date": "2026-07",
+        "url": "https://www.nhi.gov.tw/ch/dl-17699-0ebb682e2f254125b5fef253973a5ca9-1.pdf",
+        "summary": "全台約 104 萬人領有重大傷病卡，癌症約 52 萬張最多，單月新申請約 1.2 萬件。",
+        "pinned": true
+      },
+      {
+        "title": "癌症治療費用大解析：達文西手術、化療、標靶藥物到免疫療法（2026更新）",
+        "source": "SmartBeb 買保險",
+        "date": "2026",
+        "url": "https://www.smartbeb.com.tw/article/Cancer/id/989",
+        "summary": "整理化療、標靶、免疫治療的健保給付條件與自費金額範圍。"
+      },
+      {
+        "title": "2026 癌症治療費用一覽：化療、標靶、免疫治療要多少？健保與自費差異解析",
+        "source": "InsFeel 保險感",
+        "date": "2026",
+        "url": "https://www.insfeel.com.tw/article/%E7%99%8C%E7%97%87%E8%8A%B1%E8%B2%BB-%E5%8C%96%E7%99%82-%E6%94%BE%E7%99%82-%E6%89%8B%E8%A1%93",
+        "summary": "比較各種治療方式的健保給付與自費差異，標靶藥不符健保條件時每月自費約 5～20 萬。"
+      },
+      {
+        "title": "乳癌化療費用要多少？健保給付與自費項目總覽（2026）",
+        "source": "高醫乳房外科",
+        "date": "2026",
+        "url": "https://kmuh-breast-oncology-surgery.com/chemotherapy-care/breast-cancer-chemotherapy-cost/",
+        "summary": "醫院端整理乳癌化療的健保給付範圍與常見自費項目。"
+      },
+      {
+        "title": "婦癌自費藥物費用計算：標靶、免疫、ADC 一個月多少錢？",
+        "source": "李國宇醫師",
+        "date": "2026",
+        "url": "https://www.drkylee.com/health-education/therapy/drug-cost",
+        "summary": "醫師整理婦癌常見自費藥物每月花費，附互動計算器。"
+      }
     ],
     "retire": [
-      {"title": "退休月領5萬沒那麼難！達人拆解3筆現金流：260萬本金就能補缺口", "source": "工商時報", "date": "2026-10-07", "url": "https://www.ctee.com.tw/news/20261007701340-430401", "summary": "以月領 5 萬為目標，拆解勞保、勞退與投資三筆現金流，試算補足缺口需要的本金。"},
-      {"title": "退休500萬怎麼配？0050、0056別急著選 ETF達人提醒：先補「現金流缺口」", "source": "旺得富理財網", "date": "2026-10-03", "url": "https://wantrich.chinatimes.com/news/20261003900049-420401", "summary": "先讓基本生活支出有穩定現金流，再把其餘資金放進成長型資產。"},
-      {"title": "不到200萬就能月月加薪1萬！0056存幾張能退休？達人精算月領2.5萬、5萬成本", "source": "Yahoo 新聞", "date": "2026", "url": "https://tw.news.yahoo.com/%E4%B8%8D%E5%88%B0200%E8%90%AC%E5%B0%B1%E8%83%BD%E6%9C%88%E6%9C%88%E5%8A%A0%E8%96%AA1%E8%90%AC-0056%E5%AD%98%E5%B9%BE%E5%BC%B5%E8%83%BD%E9%80%80%E4%BC%91-%E9%81%94%E4%BA%BA%E7%B2%BE%E7%AE%97%E6%9C%88%E9%A0%982-5%E8%90%AC-5%E8%90%AC%E6%88%90%E6%9C%AC%E6%9B%9D%E5%85%89-080002975.html", "summary": "試算月領 1 萬、2.5 萬、5 萬各需要多少本金，提醒配息會變動。"},
-      {"title": "退休族想月月領股息？買3檔ETF就搞定 現金流穩穩入袋！", "source": "Money錢雜誌", "date": "2026", "url": "https://money.cmoney.tw/article/30367", "summary": "用不同配息月份的季配息 ETF 組成每月都有現金流的做法。"}
+      {
+        "title": "退休月領5萬沒那麼難！達人拆解3筆現金流：260萬本金就能補缺口",
+        "source": "工商時報",
+        "date": "2026-10-07",
+        "url": "https://www.ctee.com.tw/news/20261007701340-430401",
+        "summary": "以月領 5 萬為目標，拆解勞保、勞退與投資三筆現金流，試算補足缺口需要的本金。"
+      },
+      {
+        "title": "退休500萬怎麼配？0050、0056別急著選 ETF達人提醒：先補「現金流缺口」",
+        "source": "旺得富理財網",
+        "date": "2026-10-03",
+        "url": "https://wantrich.chinatimes.com/news/20261003900049-420401",
+        "summary": "先讓基本生活支出有穩定現金流，再把其餘資金放進成長型資產。"
+      },
+      {
+        "title": "不到200萬就能月月加薪1萬！0056存幾張能退休？達人精算月領2.5萬、5萬成本",
+        "source": "Yahoo 新聞",
+        "date": "2026",
+        "url": "https://tw.news.yahoo.com/%E4%B8%8D%E5%88%B0200%E8%90%AC%E5%B0%B1%E8%83%BD%E6%9C%88%E6%9C%88%E5%8A%A0%E8%96%AA1%E8%90%AC-0056%E5%AD%98%E5%B9%BE%E5%BC%B5%E8%83%BD%E9%80%80%E4%BC%91-%E9%81%94%E4%BA%BA%E7%B2%BE%E7%AE%97%E6%9C%88%E9%A0%982-5%E8%90%AC-5%E8%90%AC%E6%88%90%E6%9C%AC%E6%9B%9D%E5%85%89-080002975.html",
+        "summary": "試算月領 1 萬、2.5 萬、5 萬各需要多少本金，提醒配息會變動。"
+      },
+      {
+        "title": "退休族想月月領股息？買3檔ETF就搞定 現金流穩穩入袋！",
+        "source": "Money錢雜誌",
+        "date": "2026",
+        "url": "https://money.cmoney.tw/article/30367",
+        "summary": "用不同配息月份的季配息 ETF 組成每月都有現金流的做法。"
+      }
     ],
     "estate": [
-      {"title": "不想拖累子女？「以房養老」10年暴增 台灣長輩退休觀大轉彎", "source": "工商時報", "date": "2026-05-27", "url": "https://www.ctee.com.tw/news/20260527700818-430601", "summary": "以房養老核貸件數十年大增，長輩把房子轉成退休現金流的觀念正在改變。"},
-      {"title": "以房養老Q2突破1.1萬件 不動產變身退休金「雙高成長」", "source": "好房網News", "date": "2026", "url": "https://news.housefun.com.tw/news/article/181322488200.html", "summary": "截至今年 6 月底，以房養老累計核貸 11,011 件、656 億元，北北基占近一半。"},
-      {"title": "2026全齡金融來了！老後住居新三大出路", "source": "台灣好新聞", "date": "2026", "url": "https://www.taiwanhot.net/news/1138601/2026%E5%85%A8%E9%BD%A1%E9%87%91%E8%9E%8D%E4%BE%86%E4%BA%86%EF%BC%81%E8%80%81%E5%BE%8C%E4%BD%8F%E5%B1%85%E6%96%B0%E4%B8%89%E5%A4%A7%E5%87%BA%E8%B7%AF", "summary": "金管會把以房養老、安養信託納入普惠金融指標，整理老後住居的三種選擇。"},
-      {"title": "65歲以上人口突破2成！老房子也能變退休金？高齡換居、以房養老一次看懂", "source": "Rtube", "date": "2026", "url": "https://www.rtube.com.tw/articles/7929", "summary": "比較高齡換居與以房養老，讓房子變成退休現金流的做法。"}
+      {
+        "title": "不想拖累子女？「以房養老」10年暴增 台灣長輩退休觀大轉彎",
+        "source": "工商時報",
+        "date": "2026-05-27",
+        "url": "https://www.ctee.com.tw/news/20260527700818-430601",
+        "summary": "以房養老核貸件數十年大增，長輩把房子轉成退休現金流的觀念正在改變。"
+      },
+      {
+        "title": "以房養老Q2突破1.1萬件 不動產變身退休金「雙高成長」",
+        "source": "好房網News",
+        "date": "2026",
+        "url": "https://news.housefun.com.tw/news/article/181322488200.html",
+        "summary": "截至今年 6 月底，以房養老累計核貸 11,011 件、656 億元，北北基占近一半。"
+      },
+      {
+        "title": "2026全齡金融來了！老後住居新三大出路",
+        "source": "台灣好新聞",
+        "date": "2026",
+        "url": "https://www.taiwanhot.net/news/1138601/2026%E5%85%A8%E9%BD%A1%E9%87%91%E8%9E%8D%E4%BE%86%E4%BA%86%EF%BC%81%E8%80%81%E5%BE%8C%E4%BD%8F%E5%B1%85%E6%96%B0%E4%B8%89%E5%A4%A7%E5%87%BA%E8%B7%AF",
+        "summary": "金管會把以房養老、安養信託納入普惠金融指標，整理老後住居的三種選擇。"
+      },
+      {
+        "title": "65歲以上人口突破2成！老房子也能變退休金？高齡換居、以房養老一次看懂",
+        "source": "Rtube",
+        "date": "2026",
+        "url": "https://www.rtube.com.tw/articles/7929",
+        "summary": "比較高齡換居與以房養老，讓房子變成退休現金流的做法。"
+      }
     ]
   }
 }
