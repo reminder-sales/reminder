@@ -468,6 +468,7 @@ function dealOptsHTML(pre){const W=state.settings.waitSteps;
   <div class="field"><label>成交後追蹤項目（勾選需要的）</label><div class="checks">
     <label class="inline bdu"><input type="checkbox" id="${pre}hc"> 有體況（不會馬上扣款）</label>
     <label class="inline bdu"><input type="checkbox" id="${pre}pp"> 每年繳保費前一個月提醒</label>
+    <div class="inline" id="${pre}ppF" hidden style="padding-left:26px;gap:6px"><label for="${pre}py" style="font-size:13px;white-space:nowrap">繳費年期</label><input id="${pre}py" type="number" min="1" max="99" inputmode="numeric" placeholder="例：20" style="width:90px;text-align:center"><span class="hint">年（不填就每年一直提醒）</span></div>
     <label class="inline bdu"><input type="checkbox" id="${pre}hp"> 每年健檢／疫苗可享保費優惠</label>
     <label class="inline bdu"><input type="checkbox" id="${pre}rd"> 有批註／加費</label>
     <div class="field" id="${pre}rdF" hidden style="padding-left:26px"><label for="${pre}rdd" style="font-weight:400;font-size:13px">什麼時候可以申請複查（拿掉批註／加費）</label><input id="${pre}rdd" type="date">
@@ -482,12 +483,13 @@ function bindDealOpts(pre){const $=id=>document.getElementById(pre+id), m=$("mo"
   document.querySelectorAll(`[data-cstep^="${pre}:"]`).forEach(b=>b.onclick=()=>{const i=$("cnt");i.value=Math.max(1,(parseInt(i.value)||1)+ +b.dataset.cstep.split(":")[1]);});
   m.onchange=()=>$("moF").hidden=!m.checked;
   $("rd").onchange=()=>$("rdF").hidden=!$("rd").checked;
+  $("pp").onchange=()=>$("ppF").hidden=!$("pp").checked;
   document.querySelectorAll(`[data-rplus^="${pre}:"]`).forEach(b=>b.onclick=()=>{
     const baseIn=document.getElementById("fd")||document.getElementById("nd"), base=baseIn&&baseIn.value?parseD(baseIn.value):today();
     $("rdd").value=ymd(clampDate(base.getFullYear(),base.getMonth()+ +b.dataset.rplus.split(":")[1],base.getDate()));});}
 function readDealOpts(pre){const W=state.settings.waitSteps, $=id=>document.getElementById(pre+id), m=$("mo").checked;
   const rd=$("rd").checked;
-  return {payRemind:$("pp").checked,healthPromo:$("hp").checked,cases:Math.max(1,parseInt($("cnt").value)||1),rider:rd,riderDate:rd?$("rdd").value:"",health:$("hc").checked,waitIdx:W.map((_,i)=>i).filter(i=>$("w"+i).checked),monthly:m,amount:m?$("amt").value.trim():"",signDate:m?$("sd").value:""};}
+  return {payRemind:$("pp").checked,payYears:$("pp").checked&&parseInt($("py").value)>0?parseInt($("py").value):undefined,healthPromo:$("hp").checked,cases:Math.max(1,parseInt($("cnt").value)||1),rider:rd,riderDate:rd?$("rdd").value:"",health:$("hc").checked,waitIdx:W.map((_,i)=>i).filter(i=>$("w"+i).checked),monthly:m,amount:m?$("amt").value.trim():"",signDate:m?$("sd").value:""};}
 function waitsText(f){
   const ws=dealWaits(f); if(!ws.length) return "無";
   const b=parseD(f.date);
@@ -567,10 +569,12 @@ function buildTasks(){
     if(f.type!=="deal"||!f.payRemind) continue;
     const c=client(f.clientId); if(!c) continue;
     const a=nextAnniversary(f.date,t); if(!a) continue;
+    const yr=a.getFullYear()-parseD(f.date).getFullYear()+1;  /* 第幾年的保費（成交當年是第 1 年） */
+    if(f.payYears&&yr>f.payYears) continue;  /* 繳費年期已滿，不再提醒 */
     const key="pp:"+f.id+":"+ymd(a); if(state.done[key]) continue;
     out.push({key,type:"pay",c,due:addDays(a,-30),target:a,item:f.item,premium:f.premium,stepTpl:PAY_TPL,dateText:fmtY(a),
       tip:"提醒客戶帳戶準備好保費，避免扣款失敗或保單停效。",
-      detail:(f.item||"成交保單")+" · "+fmtY(a)+" 繳保費"+(f.premium?" · "+f.premium:"")});
+      detail:(f.item||"成交保單")+" · "+fmtY(a)+" 繳第 "+yr+" 年保費"+(f.payYears?"（共 "+f.payYears+" 年）":"")+(f.premium?" · "+f.premium:"")});
   }
   for(const f of state.followups){  /* 每年健檢／疫苗保費優惠：保單週年前 60 天提醒客戶去做、交證明 */
     if(f.type!=="deal"||!f.healthPromo) continue;
@@ -1059,7 +1063,9 @@ function renderClient(id){
           return `<button class="step ${done?"done":dd<=t?"due":""}" data-toggle="${k}" title="${esc(st.title)}">${esc(st.title.replace("等待期結束",""))} ${fmtY(dd)}</button>`}).join("")}</div>`:""}
         ${(f.type==="meet"&&f.track)||(f.type==="proposal"&&!f.noTrack)?`<div class="inline"><label for="apx_${f.id}" style="font-size:13px;white-space:nowrap">下次見面</label><input type="datetime-local" id="apx_${f.id}" value="${esc(f.appt||"")}" style="flex:1;min-width:0;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:6px"><button class="btn small" data-dsave="appt:${f.id}">儲存</button>${f.appt?`<button class="btn small" data-dclear="appt:${f.id}">清除</button>`:""}</div>
           <span class="detail">${f.appt?"已排定，見面當天會提醒你":"選好時間後按「儲存」；不小心點到，不按儲存就好"}</span>`:""}
-        ${f.type==="deal"?(f.payRemind?`<div class="detail">每年繳保費提醒：${fmtY(addDays(nextAnniversary(f.date,today()),-30))} 會提醒你（繳費日 ${fmtY(nextAnniversary(f.date,today()))}） <button class="btn small" data-paydel="${f.id}">移除</button></div>`:`<button class="btn small" data-payadd="${f.id}" style="align-self:flex-start">＋ 每年繳保費前一個月提醒</button>`):""}
+        ${f.type==="deal"?(f.payRemind?`<div class="detail">${(()=>{const a=nextAnniversary(f.date,today()), yr=a.getFullYear()-parseD(f.date).getFullYear()+1;
+            return f.payYears&&yr>f.payYears?"每年繳保費提醒：繳費年期已滿（共 "+f.payYears+" 年），不再提醒":"每年繳保費提醒："+fmtY(addDays(a,-30))+" 會提醒你（繳第 "+yr+" 年，繳費日 "+fmtY(a)+"）";})()} <button class="btn small" data-paydel="${f.id}">移除</button></div>
+          <div class="inline" style="gap:6px"><label for="pyx_${f.id}" style="font-size:13px;white-space:nowrap">繳費年期</label><input id="pyx_${f.id}" type="number" min="1" max="99" inputmode="numeric" value="${f.payYears||""}" placeholder="不限" style="width:80px;text-align:center;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:6px"><span class="hint">年</span><button class="btn small" data-pysave="${f.id}">儲存</button></div>`:`<button class="btn small" data-payadd="${f.id}" style="align-self:flex-start">＋ 每年繳保費前一個月提醒</button>`):""}
         ${f.type==="deal"?(f.healthPromo?`<div class="detail">每年健檢／疫苗保費優惠：${fmtY(addDays(nextAnniversary(f.date,today()),-60))} 會提醒客戶去做 <button class="btn small" data-promodel="${f.id}">移除</button></div>`:`<button class="btn small" data-promoadd="${f.id}" style="align-self:flex-start">＋ 每年健檢／疫苗保費優惠</button>`):""}
         ${f.type==="deal"?(f.rider?`<div class="inline"><label for="rdx_${f.id}" style="font-size:13px;white-space:nowrap">批註／加費可複查</label><input type="date" id="rdx_${f.id}" value="${esc(f.riderDate||"")}" style="flex:1;min-width:0;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:6px"><button class="btn small" data-dsave="rider:${f.id}">儲存</button>${f.riderDate?`<button class="btn small" data-dclear="rider:${f.id}">清除</button>`:""}<button class="btn small" data-riderdel="${f.id}">移除</button></div>
           <span class="detail">${f.riderDate?fmtY(addDays(parseD(f.riderDate),-state.settings.riderLead))+" 會提醒你進公司查詢後處理":"填了日期才會提醒"}</span>`:`<button class="btn small" data-rideradd="${f.id}" style="align-self:flex-start">＋ 有批註／加費？設定複查日</button>`):""}
@@ -1124,6 +1130,8 @@ function renderClient(id){
     f[field]=v;save();renderClient(id);toast("已存"+label);});
   view.querySelectorAll("[data-dclear]").forEach(b=>b.onclick=()=>{const [k,fid]=b.dataset.dclear.split(":"),[,field,label]=DF[k];
     const f=state.followups.find(x=>x.id===fid);f[field]="";save();renderClient(id);toast("已清除"+label);});
+  view.querySelectorAll("[data-pysave]").forEach(b=>b.onclick=()=>{const f=state.followups.find(x=>x.id===b.dataset.pysave), v=parseInt(document.getElementById("pyx_"+f.id).value);
+    f.payYears=v>0?v:undefined; save(); renderClient(id); toast(f.payYears?"繳費年期已存：共 "+f.payYears+" 年":"已改成不限年期");});
   view.querySelectorAll("[data-payadd]").forEach(b=>b.onclick=()=>{const f=state.followups.find(x=>x.id===b.dataset.payadd);f.payRemind=true;save();renderClient(id);toast("已加入每年繳保費提醒");});
   view.querySelectorAll("[data-paydel]").forEach(b=>b.onclick=()=>{const f=state.followups.find(x=>x.id===b.dataset.paydel);f.payRemind=false;save();renderClient(id);toast("已移除繳保費提醒");});
   view.querySelectorAll("[data-promoadd]").forEach(b=>b.onclick=()=>{const f=state.followups.find(x=>x.id===b.dataset.promoadd);f.healthPromo=true;save();renderClient(id);toast("已加入每年健檢／疫苗優惠提醒");});
