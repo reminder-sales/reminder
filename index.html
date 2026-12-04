@@ -354,7 +354,8 @@ function load(){
     if(d1b&&d1b.tpl&&d1b.tpl.includes("{monthly}")&&!d1b.tpl.includes("{health}")) d1b.tpl=d1b.tpl.replace("{monthly}","{monthly}{health}");
     s.settings.msgVer=5;
   }
-  for(const c of s.clients){ if(c.kind==="recruit") continue; if(!c.stage){ /* 舊資料：依追蹤紀錄推估階段 */
+  for(const c of s.clients){ if(c.roleClient===undefined) c.roleClient=c.kind!=="recruit"; if(c.roleRecruit===undefined) c.roleRecruit=c.kind==="recruit"; }  /* 同一個人可以同時是客戶和增員對象 */
+  for(const c of s.clients){ if(!c.roleClient) continue; if(!c.stage){ /* 舊資料：依追蹤紀錄推估階段 */
     const ts=s.followups.filter(f=>f.clientId===c.id).map(f=>f.type);
     c.stage=ts.includes("deal")?"A":ts.includes("proposal")?"B":ts.includes("meet")?"C":"D"; } }
   /* 天數與訊息一律使用系統預設，使用者不能自行調整（只保留自訂標籤） */
@@ -445,7 +446,7 @@ const STAGES={
   D:{label:"只有聯絡方式",color:"var(--muted)"}};
 const STAGE_RANK={D:0,C:1,B:2,A:3}, IMPLIED={meet:"C",proposal:"B",deal:"A"};
 function bumpStage(c,type){const st=IMPLIED[type]; if(c&&st&&STAGE_RANK[st]>STAGE_RANK[c.stage||"D"]) c.stage=st;}
-function stageHTML(c){if(isRecruit(c)){const r=c.rstage||1;return `<span class="stage" style="--sc:${RSTAGES[r].color}" title="增員：${RSTAGES[r].label}">${r}</span>`}
+function stageHTML(c){if(appMode==="recruit"&&isRecruit(c)){const r=c.rstage||1;return `<span class="stage" style="--sc:${RSTAGES[r].color}" title="增員：${RSTAGES[r].label}">${r}</span>`}
 const st=c.stage||"D";return `<span class="stage" style="--sc:${STAGES[st].color}" title="${st}級：${STAGES[st].label}">${st}</span>`}
 function stagePick(id,cur){return `<div class="stagepick" id="${id}">${Object.entries(STAGES).map(([k,v])=>`<button type="button" data-stage="${k}" aria-pressed="${k===cur}" style="--sc:${v.color}"><b>${k}</b>${v.label}</button>`).join("")}</div>`}
 /* 同一位客戶之後有更進一步（或同一階段較新）的紀錄，較早的見面／建議書追蹤就停止 */
@@ -453,7 +454,8 @@ const FLOW_RANK={meet:1,proposal:2,deal:3,r_interest:11,r_seminar:12,r_interview
 function supersededBy(f){
   if(!(f.type in FLOW_RANK)||f.type==="deal"||f.type==="r_exam") return null;
   const idx=state.followups.indexOf(f), d=f.date;
-  return state.followups.find((g,i)=>g!==f&&g.clientId===f.clientId&&(g.type in FLOW_RANK)&&!g.noTrack&&
+  const rr=f.type.startsWith("r_");  /* 客戶流程和增員流程互不影響 */
+  return state.followups.find((g,i)=>g!==f&&g.clientId===f.clientId&&(g.type in FLOW_RANK)&&g.type.startsWith("r_")===rr&&!g.noTrack&&
     (FLOW_RANK[g.type]>FLOW_RANK[f.type]||(g.type===f.type&&(g.type!=="meet"||g.track)))&&
     (g.date>d||(g.date===d&&i>idx)))||null;
 }
@@ -481,7 +483,8 @@ const RFLOWS={
     {day:-7,title:"考前一週提醒準備",tip:"關心準備進度，給他信心。",tpl:"{name}你好，下週就要考試了，準備得還順利嗎？有不懂的地方隨時問我，加油！"},
     {day:1,title:"關心考試結果",tip:"不管結果如何，先肯定他的努力。",tpl:"{name}你好，昨天考試辛苦了！感覺怎麼樣？"}]
 };
-function isRecruit(c){return c&&c.kind==="recruit"}
+function isRecruit(c){return !!(c&&c.roleRecruit)}
+function isClientRole(c){return !!(c&&c.roleClient)}
 function flow(type){const S=state.settings;
   if(RFLOWS[type]) return RFLOWS[type];
   if(type==="meet") return S.meetSteps;
@@ -667,7 +670,7 @@ function buildTasks(){
     }
   }
   for(const c of state.clients){
-    if(!c.bday||isRecruit(c)) continue;
+    if(!c.bday||!isClientRole(c)) continue;
     const j=nextAgeJump(c.bday,t); if(!j) continue;  /* 跳歲日已過就不再提醒 */
     const steps=[...S.ageSteps].sort((a,b)=>b.lead-a.lead);
     steps.forEach((st,i)=>{
@@ -721,7 +724,8 @@ function applyStageRules(){
 let shownClient=null;
 /* 業務模式／增員模式：點左上角標題切換，兩邊的提醒、名單、統計分開 */
 let appMode=(()=>{try{return localStorage.getItem("agentReminder.mode")==="recruit"?"recruit":"sales"}catch(e){return "sales"}})();
-function inMode(c){return appMode==="recruit"?isRecruit(c):!isRecruit(c)}
+function inMode(c){return appMode==="recruit"?isRecruit(c):isClientRole(c)}
+function taskInMode(k){const r=k.type.startsWith("r_");return appMode==="recruit"?r:!r}
 function setMode(m){appMode=m; try{localStorage.setItem("agentReminder.mode",m)}catch(e){} listMode=m==="recruit"?"recruits":"clients"; openClient=null; query=""; if(tab==="stats") tab="today"; render(); window.scrollTo(0,0); toast(m==="recruit"?"已切換到增員模式":"已切換回客戶模式");}
 function paintMode(){const r=appMode==="recruit"; document.body.classList.toggle("rmode",r);
   document.getElementById("brandName").innerHTML=r?'叮咚增員<span class="mode">增員模式 ⇄</span>':'叮咚客戶<span class="mode">客戶模式 ⇄</span>';
@@ -895,7 +899,7 @@ function monthStatsHTML(){
 }
 /* ---------- 全年趨勢 ---------- */
 let statsYear=null;
-function rmetrics(st,en){const fs=state.followups.filter(f=>{const d=parseD(f.date);return d>=st&&d<en&&isRecruit(client(f.clientId));});
+function rmetrics(st,en){const fs=state.followups.filter(f=>{const d=parseD(f.date);return d>=st&&d<en&&f.type.startsWith("r_")&&client(f.clientId);});
   const n=t=>new Set(fs.filter(f=>f.type===t).map(f=>f.clientId)).size;
   return {interest:n("r_interest"),seminar:n("r_seminar"),interview:n("r_interview"),exam:n("r_exam")};}
 function recruitPeriodHTML(){
@@ -981,7 +985,7 @@ function renderStats(){
   window.scrollTo(0,0);
 }
 function renderToday(){
-  const t=today(), all=buildTasks().filter(k=>inMode(k.c));
+  const t=today(), all=buildTasks().filter(taskInMode);
   /* 同一位客戶只顯示最早要做的那一則，其他的完成後再接著出現 */
   const allDue=all.filter(k=>k.due<=t), seen={}, due=[];
   for(const k of allDue){const id=k.c.id; if(id in seen) seen[id]++; else {seen[id]=0; due.push(k);}}
@@ -1019,7 +1023,7 @@ function renderToday(){
 function grpKey(k){const p=k.key.split(":");return (p[0]==="fd"||p[0]==="rd")&&p[1]==="f"?p.slice(0,3).join(":"):p.slice(0,2).join(":")}
 function renderUpcoming(){
   const t=today(), end=addDays(t,range);
-  const all=buildTasks().filter(k=>k.due>t&&k.due<=end&&inMode(k.c)), more={}, list=[];
+  const all=buildTasks().filter(k=>k.due>t&&k.due<=end&&taskInMode(k)), more={}, list=[];
   for(const k of all){const g=grpKey(k); if(g in more) more[g]++; else {more[g]=0; list.push(k);}}
   for(const k of list) k.moreLater=more[grpKey(k)];
   view.innerHTML=`
@@ -1092,7 +1096,7 @@ function clientMatches(c,q){
   if(!q) return true;
   return [c.name,c.note,c.opp,...(c.tags||[])].some(x=>(x||"").includes(q));
 }
-function CL(){return state.clients.filter(c=>!isRecruit(c))}
+function CL(){return state.clients.filter(isClientRole)}
 let listMode="clients";
 function modeSeg(){return `<div class="seg modeseg"><button data-lm="clients" aria-pressed="${listMode==="clients"}">客戶 ${CL().length}</button><button data-lm="recruits" aria-pressed="${listMode==="recruits"}">增員 ${state.clients.filter(isRecruit).length}</button></div>`}
 function bindModeSeg(){view.querySelectorAll("[data-lm]").forEach(b=>b.onclick=()=>{listMode=b.dataset.lm;query="";render();});}
@@ -1172,7 +1176,8 @@ function renderRecruit(c){
       <div class="field"><label for="rNote">筆記</label><textarea id="rNote" rows="3" placeholder="例：目前做業務助理，想多一點收入">${esc(c.note||"")}</textarea></div>
       <div class="saved" id="iSaved"></div>
     </div></section>
-    <button class="btn danger" id="delC" style="align-self:flex-start">刪除這位增員對象</button>`;
+    <div class="actions">${c.roleClient?'<span class="tag">也在客戶名單</span>':'<button class="btn" id="toClient">也加入客戶名單</button>'}</div>
+    <button class="btn danger" id="delC" style="align-self:flex-start">${c.roleClient?"從增員名單移除":"刪除這位增員對象"}</button>`;
   const saved=()=>{const el=document.getElementById("iSaved"); if(el) el.textContent="已儲存 ✓ "+new Date().toTimeString().slice(0,5);};
   document.getElementById("back").onclick=()=>{openClient=null;render();};
   const nm=document.getElementById("iName");
@@ -1184,7 +1189,10 @@ function renderRecruit(c){
   const rn=document.getElementById("rNote"); let rt; rn.oninput=()=>{clearTimeout(rt); rt=setTimeout(()=>{c.note=rn.value.trim(); save(); saved();},500);};
   view.querySelectorAll("[data-toggle]").forEach(b=>b.onclick=()=>{const k=b.dataset.toggle; if(state.done[k]){delete state.done[k];delete state.skipped[k];} else state.done[k]=Date.now(); save(); renderRecruit(c);});
   view.querySelectorAll("[data-delfu]").forEach(b=>b.onclick=()=>confirmSheet("刪除這筆追蹤？","",()=>{state.followups=state.followups.filter(f=>f.id!==b.dataset.delfu); save(); renderRecruit(c);}));
-  document.getElementById("delC").onclick=()=>confirmSheet("刪除「"+c.name+"」？","這位增員對象的追蹤紀錄也會一起刪除。",()=>{state.clients=state.clients.filter(x=>x.id!==id); state.followups=state.followups.filter(f=>f.clientId!==id); save(); openClient=null; listMode="recruits"; tab="clients"; render(); toast("已刪除");});
+  const tc=document.getElementById("toClient"); if(tc) tc.onclick=()=>{c.roleClient=true; if(!c.stage) c.stage="D"; c.tags=c.tags||[]; save(); renderRecruit(c); toast("已加入客戶名單，切到客戶模式就看得到");};
+  document.getElementById("delC").onclick=()=>c.roleClient
+    ?confirmSheet("把「"+c.name+"」從增員名單移除？","增員的追蹤紀錄會刪除，客戶資料保留。",()=>{c.roleRecruit=false; state.followups=state.followups.filter(f=>!(f.clientId===id&&f.type.startsWith("r_"))); save(); openClient=null; tab="clients"; render(); toast("已從增員名單移除");})
+    :confirmSheet("刪除「"+c.name+"」？","這位增員對象的追蹤紀錄也會一起刪除。",()=>{state.clients=state.clients.filter(x=>x.id!==id); state.followups=state.followups.filter(f=>f.clientId!==id); save(); openClient=null; tab="clients"; render(); toast("已刪除");});
 }
 function recruitEventSheet(cid,type){
   const isExam=type==="r_exam", c=client(cid);
@@ -1220,7 +1228,7 @@ function recruitSheet(){
       let name=document.getElementById("rn").value.trim().replace(/\s+/g,"").replace(/[O○〇◯ｏ]/g,"Ｏ"); if(!name) return toast("請輸入姓名");
       if(!MASK.test(name)) name=autoMask(name);
       const id=uid(), type=ev.value;
-      const c={id,kind:"recruit",name,source:document.getElementById("rsrc").value,motives:[...document.querySelectorAll('#nMot [aria-pressed="true"]')].map(b=>b.dataset.mot),note:document.getElementById("rnote").value.trim(),rstage:type?RSTAGE_OF[type]:1};
+      const c={id,kind:"recruit",roleRecruit:true,roleClient:false,name,source:document.getElementById("rsrc").value,motives:[...document.querySelectorAll('#nMot [aria-pressed="true"]')].map(b=>b.dataset.mot),note:document.getElementById("rnote").value.trim(),rstage:type?RSTAGE_OF[type]:1};
       state.clients.push(c);
       if(type) state.followups.push({id:uid(),clientId:id,type,date:document.getElementById("revd").value||ymd(today())});
       save(); closeSheet(); openClient=null; listMode="recruits"; tab="clients"; query=""; render(); toast("已新增增員對象："+name);};
@@ -1238,7 +1246,7 @@ function addChooser(){
 }
 function renderClient(id){
   const c=client(id); if(!c){openClient=null;return render();}
-  if(isRecruit(c)) return renderRecruit(c);
+  if(appMode==="recruit"&&isRecruit(c)) return renderRecruit(c);
   const t=today();
   const fus=state.followups.filter(f=>f.clientId===id).sort((a,b)=>b.date.localeCompare(a.date));
   const pols=state.policies.filter(p=>p.clientId===id);
@@ -1295,7 +1303,8 @@ function renderClient(id){
       <div class="saved" id="iSaved"></div>
     </div></section>
     ${histHTML(c)}
-    <button class="btn danger" id="delC" style="align-self:flex-start">刪除這位客戶</button>`;
+    <div class="actions">${c.roleRecruit?'<span class="tag">也在增員名單</span>':'<button class="btn" id="toRecruit">也加入增員名單</button>'}</div>
+    <button class="btn danger" id="delC" style="align-self:flex-start">${c.roleRecruit?"從客戶名單移除":"刪除這位客戶"}</button>`;
   document.getElementById("back").onclick=()=>{openClient=null;render();};
   const savedMsg=()=>{const el=document.getElementById("iSaved"); if(el) el.textContent="已儲存 ✓ "+new Date().toTimeString().slice(0,5);};
   const nm=document.getElementById("iName");
@@ -1351,6 +1360,9 @@ function renderClient(id){
   const fo=document.getElementById("fuOld"); if(fo) fo.ontoggle=()=>{fuOldOpen=fo.open;};
   view.querySelectorAll("[data-track]").forEach(b=>b.onclick=()=>{const f=state.followups.find(x=>x.id===b.dataset.track);f.track=!f.track;save();renderClient(id);toast(f.track?"已啟動見面後追蹤":"已停止追蹤");});
   view.querySelectorAll("[data-delfu]").forEach(b=>b.onclick=()=>confirmSheet("刪除這筆追蹤？","",()=>{state.followups=state.followups.filter(f=>f.id!==b.dataset.delfu);save();renderClient(id);}));
+  const tr=document.getElementById("toRecruit"); if(tr) tr.onclick=()=>{c.roleRecruit=true; c.rstage=c.rstage||1; c.source=c.source||"客戶轉介"; save(); renderClient(id); toast("已加入增員名單，切到增員模式就看得到");};
+  if(c.roleRecruit){document.getElementById("delC").onclick=()=>confirmSheet("把「"+c.name+"」從客戶名單移除？","客戶的追蹤紀錄會刪除，增員資料保留。",()=>{
+    c.roleClient=false; state.followups=state.followups.filter(f=>!(f.clientId===id&&!f.type.startsWith("r_"))); save(); openClient=null; tab="clients"; render(); toast("已從客戶名單移除");}); return;}
   document.getElementById("delC").onclick=()=>confirmSheet("刪除「"+c.name+"」？","這位客戶的追蹤與保單資料都會一起刪除。",()=>{
     state.clients=state.clients.filter(x=>x.id!==id);state.followups=state.followups.filter(f=>f.clientId!==id);state.policies=state.policies.filter(p=>p.clientId!==id);
     save();openClient=null;tab="clients";render();toast("已刪除");});
@@ -1520,7 +1532,7 @@ function clientSheet(c){
       const data={name,stage,bday:m||"",bdayUnknown:bdu.checked,note:document.getElementById("cnote").value.trim(),opp:document.getElementById("copp")?document.getElementById("copp").value.trim():(c.opp||""),
         tags:[...tp.querySelectorAll('[data-tag][aria-pressed="true"]')].map(b=>b.dataset.tag)};
       let id;
-      if(isNew){id=uid();state.clients.push(Object.assign({id},data));
+      if(isNew){id=uid();state.clients.push(Object.assign({id,roleClient:true,roleRecruit:false},data));
         const bt=nx?baseType(nx.value):"", nd=document.getElementById("nd")?document.getElementById("nd").value||ymd(today()):ymd(today());
         if(nx&&nx.value){bumpStage(state.clients[state.clients.length-1],bt); state.followups.push(...comboExtras(nx.value,id,nd,document.getElementById("item").value.trim()));}
         if(nx&&nx.value) state.followups.push({id:uid(),clientId:id,type:bt,topic:nx.value==="claim"?undefined:readTopic("ntopic"),date:document.getElementById("nd").value||ymd(today()),...(nx.value==="claim"?{nextCheck:ymd(addDays(parseD(document.getElementById("nd").value||ymd(today())),2)),log:[]}:{}),item:document.getElementById("item").value.trim(),premium:bt==="deal"?document.getElementById("prem").value.trim():undefined,track:bt==="meet"?document.getElementById("track").checked:undefined,...(bt==="deal"?readDealOpts("n"):{})});
