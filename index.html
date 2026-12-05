@@ -1302,7 +1302,7 @@ function renderClient(id){
       <div class="field"><label for="iOpp">商機</label><textarea id="iOpp" rows="2" placeholder="例：明年想換車、孩子要出國念書、考慮買房">${esc(c.opp||"")}</textarea>
         <span class="hint">商品or切入點</span></div>
       <div class="field"><label for="iNote">客戶筆記</label><textarea id="iNote" rows="3" placeholder="例：老大明年上小學、喜歡下午聯絡">${esc(c.note||"")}</textarea>
-        <span class="hint">寫模糊一點：不寫病名、檢查數值、身分證字號、電話、地址。例如寫「有體況」「有加費」，細節回公司系統查。</span></div>
+        <span class="hint">疾病、家庭狀況等敏感資訊請寫模糊一點，避免手機遺失時資料外流。例如寫「有體況」「有加費」，細節回公司系統查。</span></div>
       <div class="field"><label>標籤</label>
         <div class="tagpick" id="iTags">${[...new Set([...state.settings.tags,...(c.tags||[])])].map(x=>`<button type="button" data-tag="${esc(x)}" aria-pressed="${(c.tags||[]).includes(x)}">${esc(x)}</button>`).join("")}</div>
         <div class="inline"><input id="iNewTag" placeholder="自訂標籤" style="flex:1"><button type="button" class="btn" id="iAddTag">加入</button></div></div>
@@ -1530,7 +1530,7 @@ const GUIDE=[
   {icon:"📅",title:"每天打開「今日」",body:"• 這裡是今天要聯絡的人\n• 按「<b>複製並開 LINE</b>」，訊息已經幫你寫好，貼上就能傳\n• 傳完按「<b>✓ 已聯絡</b>」；不適合就按「略過」\n• 按錯了，30 分鐘內可以改回來"},
   {icon:"📋",title:"其他頁面",body:"• <b>即將</b>：接下來幾天的提醒\n• <b>商機</b>：早會商機筆記和每週新聞\n• <b>客戶</b>：名單和搜尋；點進客戶可以看歷程、補紀錄\n• 點「本期成果」可以看全年統計"},
   {icon:"⇄",title:"增員模式",body:"點左上角的<b>標題</b>，就能切換到增員模式。\n增員對象的追蹤和統計跟客戶分開算，同一個人也可以同時在兩邊。"},
-  {icon:"🔒",title:"資料只存在這支手機",body:"• 換手機或清除瀏覽器前，記得到<b>設定 → 複製備份碼</b>\n• 筆記寫模糊一點：不寫病名、身分證、電話、地址\n• 這份說明隨時可以在<b>設定 → 使用說明</b>再看一次"}
+  {icon:"🔒",title:"資料只存在這支手機",body:"• 換手機或清除瀏覽器前，記得到<b>設定 → 複製備份碼</b>\n• 客戶的<b>疾病、家庭狀況</b>等敏感資訊，筆記請寫模糊一點，避免手機遺失時資料被看到或竊取\n• 這份說明隨時可以在<b>設定 → 使用說明</b>再看一次"}
 ];
 function guideSheet(i){
   const g=GUIDE[i], last=i===GUIDE.length-1;
@@ -1576,7 +1576,7 @@ function clientSheet(c){
         <div class="tagpick" id="tp">${[...new Set([...state.settings.tags,...(c.tags||[])])].map(x=>`<button type="button" data-tag="${esc(x)}" aria-pressed="${(c.tags||[]).includes(x)}">${esc(x)}</button>`).join("")}</div>
         <div class="inline"><input id="newTag" placeholder="自訂標籤" style="flex:1"><button type="button" class="btn" id="addTag">加入</button></div></div>
       <div class="field"><label for="copp">商機（可不填）</label><textarea id="copp" rows="2" placeholder="例：明年想換車、孩子要出國念書"></textarea></div>
-      <div class="field"><label for="cnote">客戶筆記</label><textarea id="cnote" rows="3" placeholder="例：老大明年上小學、喜歡下午聯絡">${esc(c.note||"")}</textarea><span class="hint">寫模糊一點：不寫病名、檢查數值、身分證字號、電話、地址。例如寫「有體況」「有加費」，細節回公司系統查。</span></div>
+      <div class="field"><label for="cnote">客戶筆記</label><textarea id="cnote" rows="3" placeholder="例：老大明年上小學、喜歡下午聯絡">${esc(c.note||"")}</textarea><span class="hint">疾病、家庭狀況等敏感資訊請寫模糊一點，避免手機遺失時資料外流。例如寫「有體況」「有加費」，細節回公司系統查。</span></div>
       ${isNew?`<div class="field"><label for="next">剛剛發生什麼事？</label><select id="next"><option value="meet" selected>剛見完客戶</option><option value="">只建檔</option><option value="proposal">剛給完建議書</option><option value="deal">剛成交</option><option value="ip">激發興趣＋給建議書</option><option value="ipd">激發興趣＋給建議書＋簽約</option><option value="claim">辦理賠</option></select></div>
       <label class="inline" id="trackF" style="font-size:14px"><input type="checkbox" id="track" style="width:auto"> 有激發興趣（啟動追蹤）</label>
       <div class="field" id="ndF"><label for="nd" id="ndL">日期</label><input id="nd" type="date" value="${ymd(today())}" max="${ymd(today())}"></div>
@@ -1824,7 +1824,7 @@ function policySheet(clientId,p){
       <label class="inline" style="font-size:14px;font-weight:700"><input type="checkbox" id="pm" ${p.monthly?"checked":""} style="width:auto"> 月配息類型商品</label>
       <div class="field" id="pmF" ${p.monthly?"":"hidden"}><label for="ps">保單簽收日</label><input id="ps" type="date" value="${esc(p.signDate||"")}">
         <span class="hint">簽收後第 ${state.settings.fundDays} 天提醒你告訴客戶基金已經進場</span></div>
-      <div class="field"><label for="pno">備註（例：需附健檢報告）</label><textarea id="pno" rows="2">${esc(p.note)}</textarea><span class="hint">寫模糊一點：不寫病名、檢查數值、身分證字號、電話、地址。例如寫「有體況」「有加費」，細節回公司系統查。</span></div>
+      <div class="field"><label for="pno">備註（例：需附健檢報告）</label><textarea id="pno" rows="2">${esc(p.note)}</textarea><span class="hint">疾病、家庭狀況等敏感資訊請寫模糊一點，避免手機遺失時資料外流。例如寫「有體況」「有加費」，細節回公司系統查。</span></div>
       <div class="actions">${isNew?"":`<button type="button" class="btn danger" id="pdel" style="margin-right:auto">刪除</button>`}<button type="button" class="btn" data-close>取消</button><button class="btn primary" type="submit">儲存</button></div>
     </form>`,()=>{
     const pr=document.getElementById("pr"), pe=document.getElementById("pe"), pv=document.getElementById("pv");
