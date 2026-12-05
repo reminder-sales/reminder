@@ -1000,6 +1000,7 @@ function renderToday(){
   const SHORT={meet:"見面",proposal:"建議書",deal:"成交",anni:"週年",age:"跳歲",rider:"批註加費",wait:"等待期",fund:"基金進場",appt:"填時間",visit:"見面行程",claim:"理賠",deliver:"送保單",promo:"健康優惠",pay:"繳費",r_interest:"增員"};
   const sum=Object.entries(TYPES).filter(([k])=>k!=="appt"&&k!=="visit"&&!/^r_(?!interest$)/.test(k)&&counts[k]).map(([k,v])=>`<div class="sum" style="color:${v.color}"><b>${counts[k]||0}</b><span>${SHORT[k]}</span></div>`).join("");
   view.innerHTML=`
+    ${noticeHTML()}
     ${state.opps.filter(o=>!o.done).length?`<div class="banner"><span>早會商機還有 <b>${state.opps.filter(o=>!o.done).length}</b> 筆未處理</span><button class="btn small" id="goOpps">查看</button></div>`:""}
     ${state.seeded?`<div class="banner"><span>目前顯示的是<b>範例客戶</b>，看懂之後可以一鍵清除。</span><button class="btn small" id="clearSeed">清除範例</button></div>`:""}
     ${appMode==="recruit"?recruitPeriodHTML():monthStatsHTML()}
@@ -1012,7 +1013,7 @@ function renderToday(){
       <p class="note" style="margin:0">30分鐘內可編輯</p>
       ${recentShown().map(r=>`<div class="recent"><span><b>${esc(r.who)}</b>．${esc(r.what)}．${r.skip?"略過":"已聯絡"}．${fmt(new Date(r.at))}</span><button class="btn small" data-undo="${esc(r.key)}">改回未聯絡</button></div>`).join("")}
     </section>`:""}`;
-  bindCommon();
+  bindCommon(); bindNotice();
   const gs=document.getElementById("goStats"); if(gs) gs.onclick=()=>{statsYear=null;tab="stats";render();};
   const bs=document.getElementById("backSales"); if(bs) bs.onclick=()=>setMode("sales");
   const go=document.getElementById("goOpps"); if(go) go.onclick=()=>{tab="opps";render();};
@@ -1433,6 +1434,8 @@ function renderSettings(){
       <div class="field" style="margin-top:10px"><label for="licSet">${licValid()?"更新啟用碼":"輸入啟用碼"}</label><textarea id="licSet" rows="2" placeholder="貼上啟用碼" autocomplete="off" spellcheck="false"></textarea><span class="hint" id="licSetErr"></span></div>
       <div class="actions"><button class="btn" id="licSetGo">啟用</button></div>
     </div>
+    ${noticeItems().length?`<details class="card"><summary style="cursor:pointer;font-weight:700;font-size:17px">更新公告（${noticeItems().length}）</summary>
+      ${noticeItems().map(n=>`<div style="border-top:1px solid var(--line);padding-top:10px;margin-top:10px"><small style="color:var(--muted);font-family:var(--f-num)">${esc(n.date||"")}</small><div style="font-weight:700">${esc(n.title)}</div>${n.body?`<div style="white-space:pre-line;font-size:14px;line-height:1.6">${esc(n.body)}</div>`:""}</div>`).join("")}</details>`:""}
     <div class="card">
       <h2>使用須知</h2>
       <p class="note" style="margin:0">資料存放方式、你的個資責任和記錄原則。${state.termsAt?"你在 "+fmtY(parseD(state.termsAt))+" 已閱讀。":""}</p>
@@ -1685,6 +1688,23 @@ function baseType(v){return COMBOS[v]?COMBOS[v].base:v}
 const TOPICS={cancer:"癌症治療",retire:"退休現金流",estate:"房地產活化",young:"年輕人現金流"};
 const NEWS_KEY="agentReminder.news";
 let NEWS=(()=>{try{return JSON.parse(localStorage.getItem(NEWS_KEY))||null}catch(e){return null}})();
+/* ---------- 更新公告（notice.json，由開發者在 GitHub 上更新） ---------- */
+const NOTICE_KEY="agentReminder.notice";
+let NOTICE=(()=>{try{return JSON.parse(localStorage.getItem(NOTICE_KEY)||"null")}catch(e){return null}})();
+function loadNotice(){
+  try{fetch("notice.json",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{if(j&&Array.isArray(j.items)){NOTICE=j;try{localStorage.setItem(NOTICE_KEY,JSON.stringify(j))}catch(e){} if(tab==="today"||tab==="settings") render();}}).catch(()=>{});}catch(e){}
+}
+function noticeItems(){return ((NOTICE&&NOTICE.items)||[]).filter(n=>n&&n.id&&n.title).sort((a,b)=>String(b.date||"").localeCompare(String(a.date||"")))}
+/* 開始使用之前的舊公告不顯示給新使用者 */
+function unreadNotices(){const rd=state.noticeRead||[], since=state.termsAt||"";
+  return noticeItems().filter(n=>!rd.includes(n.id)&&(!since||String(n.date||"")>=since));}
+function noticeHTML(){const u=unreadNotices(); if(!u.length) return ""; const n=u[0];
+  return `<div class="card notice" style="border:1.5px solid var(--accent);gap:6px">
+    <div class="inline" style="justify-content:space-between"><b style="color:var(--accent)">📢 更新公告${u.length>1?`（還有 ${u.length-1} 則）`:""}</b><small style="color:var(--muted);font-family:var(--f-num)">${esc(n.date||"")}</small></div>
+    <div style="font-weight:700;font-size:16px">${esc(n.title)}</div>
+    ${n.body?`<div style="white-space:pre-line;font-size:14px;line-height:1.6">${esc(n.body)}</div>`:""}
+    <div class="actions"><button class="btn small primary" data-nread="${esc(n.id)}">知道了</button></div></div>`;}
+function bindNotice(){view.querySelectorAll("[data-nread]").forEach(b=>b.onclick=()=>{state.noticeRead=[...new Set([...(state.noticeRead||[]),b.dataset.nread])]; save(); render();});}
 function loadNews(){
   try{fetch("news.json",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.topics){NEWS=j;try{localStorage.setItem(NEWS_KEY,JSON.stringify(j))}catch(e){} if(tab==="opps"||tab==="today"||tab==="upcoming") render();}}).catch(()=>{});}catch(e){}
 }
@@ -1850,7 +1870,7 @@ document.querySelectorAll("nav .tab").forEach(b=>b.onclick=()=>{tab=b.dataset.ta
 document.getElementById("fab").onclick=()=>appMode==="recruit"?recruitSheet():clientSheet();
 document.getElementById("brandBtn").onclick=()=>setMode(appMode==="recruit"?"sales":"recruit");
 document.addEventListener("visibilitychange",()=>{if(!document.hidden) render();});
-loadNews();
+loadNews(); loadNotice();
 if(state.termsVer!==TERMS_VER) setTimeout(()=>showTerms(true),0);
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist();}catch(e){}
 render();
