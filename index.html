@@ -1437,9 +1437,9 @@ function renderSettings(){
     ${noticeItems().length?`<details class="card"><summary style="cursor:pointer;font-weight:700;font-size:17px">更新公告（${noticeItems().length}）</summary>
       ${noticeItems().map(n=>`<div style="border-top:1px solid var(--line);padding-top:10px;margin-top:10px"><small style="color:var(--muted);font-family:var(--f-num)">${esc(n.date||"")}</small><div style="font-weight:700">${esc(n.title)}</div>${n.body?`<div style="white-space:pre-line;font-size:14px;line-height:1.6">${esc(n.body)}</div>`:""}</div>`).join("")}</details>`:""}
     <div class="card">
-      <h2>使用須知</h2>
+      <h2>使用說明與須知</h2>
       <p class="note" style="margin:0">資料存放方式、你的個資責任和記錄原則。${state.termsAt?"你在 "+fmtY(parseD(state.termsAt))+" 已閱讀。":""}</p>
-      <div class="actions"><button class="btn" id="terms">查看使用須知</button></div>
+      <div class="actions"><button class="btn" id="guide">使用說明</button><button class="btn" id="terms">查看使用須知</button></div>
     </div>
     <div class="card">
       <h2>備份與還原</h2>
@@ -1455,6 +1455,7 @@ function renderSettings(){
   document.getElementById("exp").onclick=()=>copy(JSON.stringify(state),"備份碼已複製");
   document.getElementById("imp").onclick=importSheet;
   document.getElementById("terms").onclick=()=>showTerms(false);
+  document.getElementById("guide").onclick=()=>guideSheet(0);
   document.getElementById("licSetGo").onclick=()=>applyLicense(document.getElementById("licSet").value,document.getElementById("licSetErr"));
 }
 function bindCommon(){
@@ -1519,7 +1520,32 @@ const TERMS_HTML=`<h3>使用須知</h3>
 function showTerms(force){
   openSheet(TERMS_HTML+`<div class="actions">${force?"":`<button class="btn" data-close>關閉</button>`}<button class="btn primary" id="termsOk">我了解${force?"，開始使用":""}</button></div>`,()=>{
     if(force){const bg=document.getElementById("bg"); bg.onclick=null;}
-    document.getElementById("termsOk").onclick=()=>{state.termsVer=TERMS_VER;state.termsAt=ymd(today());save();closeSheet();};
+    document.getElementById("termsOk").onclick=()=>{state.termsVer=TERMS_VER;state.termsAt=ymd(today());save();closeSheet(); if(force&&!state.guideSeen) setTimeout(()=>guideSheet(0),150);};
+  });
+}
+/* ---------- 第一次使用的說明 ---------- */
+const GUIDE=[
+  {icon:"🔔",title:"歡迎使用叮咚客戶",body:"見完客戶記一筆，App 會幫你排好<b>哪天該聯絡誰、傳什麼訊息</b>。\n花 1 分鐘看完這幾頁，就會用了。"},
+  {icon:"＋",title:"見完客戶，按下方「＋」",body:"• 姓名輸入全名也沒關係，儲存時會<b>自動遮罩</b>（王小明 → 王Ｏ明）\n• 選客戶階段 A／B／C／D\n• 在「剛剛發生什麼事」選<b>見面、有興趣、建議書或成交</b>，後續追蹤就自動排好了"},
+  {icon:"📅",title:"每天打開「今日」",body:"• 這裡是今天要聯絡的人\n• 按「<b>複製並開 LINE</b>」，訊息已經幫你寫好，貼上就能傳\n• 傳完按「<b>✓ 已聯絡</b>」；不適合就按「略過」\n• 按錯了，30 分鐘內可以改回來"},
+  {icon:"📋",title:"其他頁面",body:"• <b>即將</b>：接下來幾天的提醒\n• <b>商機</b>：早會商機筆記和每週新聞\n• <b>客戶</b>：名單和搜尋；點進客戶可以看歷程、補紀錄\n• 點「本期成果」可以看全年統計"},
+  {icon:"⇄",title:"增員模式",body:"點左上角的<b>標題</b>，就能切換到增員模式。\n增員對象的追蹤和統計跟客戶分開算，同一個人也可以同時在兩邊。"},
+  {icon:"🔒",title:"資料只存在這支手機",body:"• 換手機或清除瀏覽器前，記得到<b>設定 → 複製備份碼</b>\n• 筆記寫模糊一點：不寫病名、身分證、電話、地址\n• 這份說明隨時可以在<b>設定 → 使用說明</b>再看一次"}
+];
+function guideSheet(i){
+  const g=GUIDE[i], last=i===GUIDE.length-1;
+  openSheet(`<div style="display:flex;flex-direction:column;gap:12px;min-height:320px">
+    <div style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:13px;color:var(--muted);font-family:var(--f-num)">${i+1} / ${GUIDE.length}</span>${last?"":`<button class="btn small" id="gSkip">略過說明</button>`}</div>
+    <div style="font-size:40px;line-height:1;text-align:center;margin-top:6px">${g.icon}</div>
+    <h3 style="text-align:center;margin:0">${g.title}</h3>
+    <div style="white-space:pre-line;font-size:15px;line-height:1.75">${g.body}</div>
+    <div style="display:flex;justify-content:center;gap:6px;margin-top:auto">${GUIDE.map((_,j)=>`<i style="width:8px;height:8px;border-radius:50%;background:${j===i?"var(--accent)":"var(--line)"}"></i>`).join("")}</div>
+    <div class="actions">${i>0?`<button class="btn" id="gPrev">上一步</button>`:""}<button class="btn primary" id="gNext">${last?"開始使用":"下一步"}</button></div></div>`,()=>{
+    const fin=()=>{state.guideSeen=ymd(today()); save(); closeSheet();};
+    const bg=document.getElementById("bg"); if(bg) bg.onclick=null;
+    document.getElementById("gNext").onclick=()=>last?fin():guideSheet(i+1);
+    const pv=document.getElementById("gPrev"); if(pv) pv.onclick=()=>guideSheet(i-1);
+    const sk=document.getElementById("gSkip"); if(sk) sk.onclick=fin;
   });
 }
 function confirmSheet(title,body,ok){
