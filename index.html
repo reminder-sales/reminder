@@ -249,7 +249,7 @@ select:disabled{opacity:.45}
 </head>
 <body>
 <header class="top"><div class="wrap">
-  <button class="brand" id="brandBtn" type="button" aria-label="切換客戶／增員模式"><span id="brandName">叮咚客戶</span><small id="brandSub">追蹤、關懷、成交，叮咚一次搞定</small></button>
+  <button class="brand" id="brandBtn" type="button" aria-label="切換客戶／增員模式"><span id="brandName">叮咚客戶</span></button>
   <div class="datebox" id="todayLabel"></div>
 </div></header>
 
@@ -758,8 +758,7 @@ function inMode(c){return appMode==="recruit"?isRecruit(c):isClientRole(c)}
 function taskInMode(k){const r=k.type.startsWith("r_");return appMode==="recruit"?r:!r}
 function setMode(m){appMode=m; try{localStorage.setItem("agentReminder.mode",m)}catch(e){} listMode=m==="recruit"?"recruits":"clients"; openClient=null; query=""; if(tab==="stats") tab="today"; render(); window.scrollTo(0,0); toast(m==="recruit"?"已切換到增員模式":"已切換回客戶模式");}
 function paintMode(){const r=appMode==="recruit"; document.body.classList.toggle("rmode",r);
-  document.getElementById("brandName").innerHTML=r?'叮咚增員<span class="mode">增員模式 ⇄</span>':'叮咚客戶<span class="mode">客戶模式 ⇄</span>';
-  document.getElementById("brandSub").textContent=r?"點標題切回客戶模式":"點標題切換到增員模式";
+  document.getElementById("brandName").innerHTML=r?'叮咚增員<span class="mode">切換到客戶模式 ⇄</span>':'叮咚客戶<span class="mode">切換到增員模式 ⇄</span>';
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content",r?"#5B4FCF":"#0F6B5C");}
 function render(){
   paintMode(); listMode=appMode==="recruit"?"recruits":"clients";
@@ -1564,7 +1563,7 @@ const TOUR=[
   {sel:'[data-tab="upcoming"]',title:"即將",body:"接下來幾天要聯絡的人，可以先準備。"},
   {sel:'[data-tab="opps"]',title:"商機",body:"早會的商機筆記，還有每週更新的新聞，可以傳給客戶。"},
   {sel:'[data-tab="clients"]',title:"客戶",body:"客戶名單和搜尋。點進客戶可以看經營歷程、補紀錄。"},
-  {sel:"#brandBtn",title:"點標題切換增員模式",body:"增員對象的追蹤和統計跟客戶<b>分開算</b>，再點一次就切回來。"},
+  {sel:"#brandBtn .mode",title:"點這裡切換增員模式",body:"增員對象的追蹤和統計跟客戶<b>分開算</b>，再點一次就切回來。"},
   {sel:'[data-tab="settings"]',title:"設定",body:"• 換手機前到這裡<b>複製備份碼</b>\n• 這份說明可以在這裡再看一次"},
   {title:"資料只存在這支手機 🔒",body:"客戶的<b>疾病、家庭狀況</b>等敏感資訊，筆記請寫模糊一點，避免手機遺失時資料被看到或竊取。\n\n準備好了，開始使用吧！"}
 ];
