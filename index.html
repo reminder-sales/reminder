@@ -500,9 +500,12 @@ function reventOptions(sel){return `<optgroup label="增員流程">${RMAIN.map(k
 const RMOTIVES=["想增加收入","時間自由","想轉換跑道","想幫助家人","想自己當老闆","喜歡跟人接觸"];
 const RSOURCES=["朋友介紹","客戶轉介","社群","緣故","其他"];
 const RFLOWS={
-  r_interest:[{day:7,title:"邀請參加 OPP 或約面談",tip:"一週後再聯絡，給兩個時間，不問要不要。",tpl:"{name}你好，上次跟你聊到這份工作，這禮拜有沒有再想一想？我們{next1}或{next2}有一場事業說明會（OPP），也可以約主管跟你喝杯咖啡聊聊，你覺得哪個比較方便？"}],
-  r_interview:[{day:7,title:"邀請來早會、體驗一天",tip:"讓他實際感受團隊氣氛，比講制度更有說服力。",tpl:"{name}你好，上次面談完，想邀請你來我們的早會看看，實際感受一下團隊氣氛，也可以跟著體驗一天的工作。{next1}或{next2}你哪天方便？"}],
-  r_trial:[{day:7,title:"聊體驗心得、談綁定和考照",tip:"先聽他的感受，再主動幫他準備報名資料，降低門檻。",tpl:"{name}你好，上次來早會和體驗工作，你自己感覺怎麼樣？如果想試試看，我幫你安排報名證照考試，準備資料我陪你一起弄。"}],
+  r_interest:[{day:1,title:"整理昨天聊的重點",tip:"只寫他說的：他在意什麼、對哪裡有興趣，不急著邀約。",tpl:"{name}你好，謝謝你昨天花時間聽我分享！幫你整理一下昨天聊到的重點：\n1.（他在意的事）\n2.（他有興趣的部分）\n3.（他還在考慮的地方）\n有想到什麼問題都可以直接問我，不用有壓力～"},
+    {day:7,title:"邀請參加 OPP 或約面談",tip:"一週後再聯絡，給兩個時間，不問要不要。",tpl:"{name}你好，上次跟你聊到這份工作，這禮拜有沒有再想一想？我們{next1}或{next2}有一場事業說明會（OPP），也可以約主管跟你喝杯咖啡聊聊，你覺得哪個比較方便？"}],
+  r_interview:[{day:1,title:"整理昨天面談的重點",tip:"把面談談到的制度、收入、時間安排整理給他，讓他回去好思考、好跟家人說明。",tpl:"{name}你好，謝謝你昨天來面談！幫你整理一下昨天談到的重點：\n1.（工作內容／時間安排）\n2.（收入和制度）\n3.（你提到的疑問和回答）\n回去跟家人討論時可以參考，有任何問題隨時問我。"},
+    {day:7,title:"邀請來早會、體驗一天",tip:"讓他實際感受團隊氣氛，比講制度更有說服力。",tpl:"{name}你好，上次面談完，想邀請你來我們的早會看看，實際感受一下團隊氣氛，也可以跟著體驗一天的工作。{next1}或{next2}你哪天方便？"}],
+  r_trial:[{day:1,title:"問他昨天早會學到什麼",tip:"讓他自己說出收穫，比你告訴他更有感；順便回答他的疑問。",tpl:"{name}你好，謝謝你昨天來參加早會！想問你，昨天聽完印象最深、覺得最有收穫的是哪一段？有聽不懂或想多了解的地方，我再跟你說明～"},
+    {day:7,title:"聊體驗心得、談綁定和考照",tip:"先聽他的感受，再主動幫他準備報名資料，降低門檻。",tpl:"{name}你好，上次來早會和體驗工作，你自己感覺怎麼樣？如果想試試看，我幫你安排報名證照考試，準備資料我陪你一起弄。"}],
   r_exam:[{day:7,title:"關心準備進度",tip:"關心進度、給他信心，有問題馬上幫他解決。",tpl:"{name}你好，報名完一個禮拜了，最近準備得還順利嗎？有不懂的地方隨時問我，我們一起加油！"}],
   r_opp:[{day:7,title:"問他 OPP 聽完的想法",tip:"讓他自己說出有興趣的點。",tpl:"{name}你好，上週謝謝你來參加說明會！想問你，聽完印象最深的是哪一部分？有任何疑問都可以直接問我。"}],
   r_soft:[{day:7,title:"活動後的關心",tip:"不談工作，維持關係，順便約下次活動。",tpl:"{name}你好，上週的活動玩得開心嗎？最近一切都好嗎？下次有類似的活動再約你一起～"}],
@@ -1231,7 +1234,7 @@ function recruitEventSheet(cid,type){
   openSheet(`<h3>${REVENTS[type]}</h3>
     <form id="rf" style="display:flex;flex-direction:column;gap:14px">
       <div class="field"><label for="rd">日期</label><input id="rd" type="date" value="${ymd(today())}" max="${ymd(today())}"></div>
-      <p class="note" style="margin:0">${type==="r_reject"?"之後每個月提醒你關心一次（一年），他有新進展時會自動停止。":"一個禮拜後會提醒你追蹤。"}${RSTAGE_OF[type]?"":"這是其他活動，不會改變增員階段。"}</p>
+      <p class="note" style="margin:0">${type==="r_reject"?"之後每個月提醒你關心一次（一年），他有新進展時會自動停止。":["r_interest","r_interview","r_trial"].includes(type)?"隔天和一個禮拜後會提醒你追蹤。":"一個禮拜後會提醒你追蹤。"}${RSTAGE_OF[type]?"":"這是其他活動，不會改變增員階段。"}</p>
       <div class="field"><label for="rfn">筆記</label><textarea id="rfn" rows="3" placeholder="${type==="r_reject"?"例：目前工作穩定，家人也不太支持":"例：對收入制度有興趣，擔心沒有底薪"}"></textarea><span class="hint">家庭狀況等敏感資訊請寫模糊一點</span></div>
       <div class="actions"><button type="button" class="btn" data-close>取消</button><button class="btn primary" type="submit">儲存</button></div>
     </form>`,()=>{
