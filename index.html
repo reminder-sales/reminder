@@ -458,7 +458,8 @@ const TYPES={
   r_exam:{label:"增員追蹤",color:"var(--c-recruit)"},
   r_opp:{label:"增員追蹤",color:"var(--c-recruit)"},
   r_soft:{label:"增員追蹤",color:"var(--c-recruit)"},
-  r_train:{label:"增員追蹤",color:"var(--c-recruit)"}
+  r_train:{label:"增員追蹤",color:"var(--c-recruit)"},
+  r_reject:{label:"增員追蹤",color:"var(--c-recruit)"}
 };
 const RIDER={none:"無",exclusion:"批註（除外責任）",loading:"加費",both:"批註＋加費"};
 function client(id){return state.clients.find(c=>c.id===id)}
@@ -475,6 +476,11 @@ function stagePick(id,cur){return `<div class="stagepick" id="${id}">${Object.en
 /* 同一位客戶之後有更進一步（或同一階段較新）的紀錄，較早的見面／建議書追蹤就停止 */
 const FLOW_RANK={meet:1,proposal:2,deal:3,r_interest:11,r_interview:12,r_trial:13,r_exam:14};
 function supersededBy(f){
+  /* 談過被拒絕：之後有任何增員進展或再被拒絕一次，舊的每月關心就停止；主要流程之後被拒絕也停止 */
+  if(f.type.startsWith("r_")){const idx=state.followups.indexOf(f);
+    const later=g=>{const i=state.followups.indexOf(g); return g.date>f.date||(g.date===f.date&&i>idx)};
+    const hit=state.followups.find(g=>g!==f&&g.clientId===f.clientId&&later(g)&&(g.type==="r_reject"||(f.type==="r_reject"&&RSTAGE_OF[g.type])));
+    if(hit&&(f.type==="r_reject"||RSTAGE_OF[f.type])&&f.type!=="r_exam") return hit;}
   if(!(f.type in FLOW_RANK)||f.type==="deal"||f.type==="r_exam") return null;
   const idx=state.followups.indexOf(f), d=f.date;
   const rr=f.type.startsWith("r_");  /* 客戶流程和增員流程互不影響 */
@@ -482,14 +488,14 @@ function supersededBy(f){
     (FLOW_RANK[g.type]>FLOW_RANK[f.type]||(g.type===f.type&&(g.type!=="meet"||g.track)))&&
     (g.date>d||(g.date===d&&i>idx)))||null;
 }
-const FU_LABEL={meet:"見面",proposal:"給建議書",deal:"成交",r_interest:"增員興趣激發",r_interview:"面談",r_trial:"早會＆工作體驗",r_exam:"綁定＆報名考照",r_opp:"參加 OPP",r_soft:"軟性活動",r_train:"定期訓練"};
+const FU_LABEL={meet:"見面",proposal:"給建議書",deal:"成交",r_interest:"增員興趣激發",r_interview:"面談",r_trial:"早會＆工作體驗",r_exam:"綁定＆報名考照",r_opp:"參加 OPP",r_soft:"軟性活動",r_train:"定期訓練",r_reject:"談過被拒絕"};
 function isFollow(type){return type in FU_LABEL}
 /* ---------- 增員 ---------- */
 const RSTAGES={1:{label:"剛認識",color:"var(--muted)"},2:{label:"興趣激發",color:"var(--c-anni)"},3:{label:"面談",color:"var(--c-prop)"},4:{label:"早會／工作體驗",color:"var(--c-recruit)"},5:{label:"綁定／報名考照",color:"var(--c-deal)"}};
 const RSTAGE_OF={r_interest:2,r_interview:3,r_trial:4,r_exam:5};
 /* 主要流程（會推進階段）＋其他活動（不改階段） */
-const RMAIN=["r_interest","r_interview","r_trial","r_exam"], RSIDE=["r_opp","r_soft","r_train"];
-const REVENTS={r_interest:"增員興趣激發",r_interview:"主管或自己面談",r_trial:"開早會＆工作體驗",r_exam:"綁定＆報名考照",r_opp:"參加 OPP",r_soft:"軟性活動",r_train:"定期訓練"};
+const RMAIN=["r_interest","r_interview","r_trial","r_exam"], RSIDE=["r_opp","r_soft","r_train","r_reject"];
+const REVENTS={r_interest:"增員興趣激發",r_interview:"主管或自己面談",r_trial:"開早會＆工作體驗",r_exam:"綁定＆報名考照",r_opp:"參加 OPP",r_soft:"軟性活動",r_train:"定期訓練",r_reject:"談過被拒絕"};
 function reventOptions(sel){return `<optgroup label="增員流程">${RMAIN.map(k=>`<option value="${k}" ${k===sel?"selected":""}>${REVENTS[k]}</option>`).join("")}</optgroup><optgroup label="其他活動">${RSIDE.map(k=>`<option value="${k}" ${k===sel?"selected":""}>${REVENTS[k]}</option>`).join("")}</optgroup>`}
 const RMOTIVES=["想增加收入","時間自由","想轉換跑道","想幫助家人","想自己當老闆","喜歡跟人接觸"];
 const RSOURCES=["朋友介紹","客戶轉介","社群","緣故","其他"];
@@ -500,6 +506,8 @@ const RFLOWS={
   r_exam:[{day:7,title:"關心準備進度",tip:"關心進度、給他信心，有問題馬上幫他解決。",tpl:"{name}你好，報名完一個禮拜了，最近準備得還順利嗎？有不懂的地方隨時問我，我們一起加油！"}],
   r_opp:[{day:7,title:"問他 OPP 聽完的想法",tip:"讓他自己說出有興趣的點。",tpl:"{name}你好，上週謝謝你來參加說明會！想問你，聽完印象最深的是哪一部分？有任何疑問都可以直接問我。"}],
   r_soft:[{day:7,title:"活動後的關心",tip:"不談工作，維持關係，順便約下次活動。",tpl:"{name}你好，上週的活動玩得開心嗎？最近一切都好嗎？下次有類似的活動再約你一起～"}],
+  r_reject:[1,2,3,4,5,6,7,8,9,10,11,12].map(n=>({day:30*n,title:"每月關心（第 "+n+" 個月）",tip:"不提工作、不再邀約，只是維持關係；等他狀況改變時，第一個想到的會是你。",
+    tpl:["{name}你好，最近好嗎？上次聊完不用放在心上，我們還是朋友，有什麼需要隨時找我～","{name}你好，好一陣子沒聊了，最近工作和生活都還順利嗎？","{name}你好，最近天氣變化比較大，要多注意身體喔！有空再一起喝杯咖啡～"][(n-1)%3]})),
   r_train:[{day:7,title:"訓練後的關心",tip:"問他哪裡卡住，陪他一起解決。",tpl:"{name}你好，上週訓練的內容有沒有哪裡想再多了解的？有遇到問題隨時找我，我們一起討論。"}]
 };
 function isRecruit(c){return !!(c&&c.roleRecruit)}
@@ -590,7 +598,7 @@ function buildTasks(){
       const n=st.day, key="fu:"+f.id+":"+n; if(state.done[key]) return;
       const due=addDays(base,n);
       const head=FU_LABEL[f.type]+(n<0?"前 "+(-n)+" 天":n===0?"當天":"後第 "+n+" 天")+"（"+(i+1)+"/"+steps.length+"）";
-      out.push({key,type:f.type,c,due,target:due,item:fx.item,topic:clientTopic(c,f),newsStep:/新聞/.test((st.title||"")+(st.tpl||"")),tip:st.tip,stepTpl:st.tpl,alts:st.call?[{label:"沒接：留言",tpl:st.tpl}]:st.alts,call:st.call,premium:fx.premium,waits:waitsText(f),monthly:fx.monthly,amount:fx.amount,health:fx.health,
+      out.push({key,type:f.type,c,due,target:due,evNote:f.type.startsWith("r_")?f.note:"",item:fx.item,topic:clientTopic(c,f),newsStep:/新聞/.test((st.title||"")+(st.tpl||"")),tip:st.tip,stepTpl:st.tpl,alts:st.call?[{label:"沒接：留言",tpl:st.tpl}]:st.alts,call:st.call,premium:fx.premium,waits:waitsText(f),monthly:fx.monthly,amount:fx.amount,health:fx.health,
         detail:head+(st.title?" · "+st.title:"")+(fx.item?" · "+fx.item:"")+(many?"（"+grp.length+" 份合併）":"")});
     });
   }
@@ -778,6 +786,7 @@ function taskHTML(k){
     ${k.moreLater?`<div class="detail" style="font-weight:700">此客戶還有 ${k.moreLater} 次追蹤</div>`:""}
     ${k.tip?`<div class="tip"><b>訣竅</b>　${esc(k.tip)}</div>`:""}
     ${k.newsStep?(art?`<div class="detail">會附上新聞（${TOPICS[k.topic]}）：${esc(art.title)}</div>`:`<div class="detail">${k.topic?"「"+TOPICS[k.topic]+"」目前沒有新聞素材":"這位客戶沒有選聊天主題，不會附新聞連結"}</div>`):""}
+    ${k.evNote?`<div class="detail" style="white-space:pre-line">當時筆記：${esc(k.evNote)}</div>`:""}
     ${k.c.opp?`<div class="detail" style="color:var(--c-anni);font-weight:700">商機：${esc(k.c.opp)}</div>`:""}
     ${tagsHTML(k.c)}${k.c.note?`<div class="detail">筆記：${esc(k.c.note)}</div>`:""}
     ${k.type==="claim"?`<div class="actions">
@@ -920,7 +929,7 @@ function monthStatsHTML(){
 let statsYear=null;
 function rmetrics(st,en){const fs=state.followups.filter(f=>{const d=parseD(f.date);return d>=st&&d<en&&f.type.startsWith("r_")&&client(f.clientId);});
   const n=t=>new Set(fs.filter(f=>f.type===t).map(f=>f.clientId)).size;
-  return {interest:n("r_interest"),interview:n("r_interview"),trial:n("r_trial"),exam:n("r_exam"),opp:n("r_opp"),soft:n("r_soft"),train:n("r_train")};}
+  return {interest:n("r_interest"),interview:n("r_interview"),trial:n("r_trial"),exam:n("r_exam"),opp:n("r_opp"),soft:n("r_soft"),train:n("r_train"),reject:n("r_reject")};}
 function recruitPeriodHTML(){
   const {Y,mo}=curPeriod(), [st,en]=monthRange(Y,mo), [pst,pen]=monthRange(Y,mo-1), r=rmetrics(st,en), pr=rmetrics(pst,pen);
   const pc=(a,b)=>b?Math.round(a/b*100)+"%":"—";
@@ -928,15 +937,15 @@ function recruitPeriodHTML(){
   return `<section class="section"><h2>本期增員 <span style="font-weight:400;letter-spacing:0">${md(st)}～${md(new Date(en-864e5))}</span></h2>
     <button class="mlink" id="goStats" style="display:flex;flex-direction:column;gap:8px"><div class="mstats">${tiles.map(([l,v,pv])=>`<div class="mstat"><b><i class="sw" style="background:var(--c-recruit)"></i>${v}</b><span>${l}人數</span><small>上個月 ${pv} 人</small></div>`).join("")}</div>
     <div class="rates"><div class="rrow" style="grid-template-columns:minmax(0,1.1fr) repeat(3,minmax(0,1fr))"><div class="rlabel"><b>本月</b><small>分母：興趣激發人數</small></div><div class="rcell"><b>${pc(r.interview,r.interest)}</b><small>面談率</small></div><div class="rcell"><b>${pc(r.trial,r.interest)}</b><small>體驗率</small></div><div class="rcell"><b>${pc(r.exam,r.interest)}</b><small>報名率</small></div></div></div>
-    <div style="font-size:12px;color:var(--muted);text-align:left">其他活動：OPP ${r.opp} 人・軟性活動 ${r.soft} 人・定期訓練 ${r.train} 人</div></button>
+    <div style="font-size:12px;color:var(--muted);text-align:left">其他活動：OPP ${r.opp} 人・軟性活動 ${r.soft} 人・定期訓練 ${r.train} 人・被拒絕 ${r.reject} 人</div></button>
     <span class="hint" style="font-size:12px;color:var(--muted);text-align:right">看全年 ›</span></section>`;
 }
 function recruitStatsHTML(months){
   if(!state.clients.some(isRecruit)) return "";
   const rows=months.filter(x=>x.mt).map(x=>({m:x.m,r:rmetrics(x.st,x.en)}));
   const pc=(a,b)=>b?Math.round(a/b*100)+"%":"—";
-  return `<h2>增員</h2><div style="overflow-x:auto"><table class="stbl"><thead><tr><th>月份</th><th>興趣激發</th><th>面談</th><th>早會體驗</th><th>報名考照</th><th>面談率</th><th>體驗率</th><th>報名率</th><th>OPP</th><th>軟性活動</th><th>定期訓練</th></tr></thead>
-    <tbody>${rows.map(x=>`<tr><td>${x.m} 月</td><td>${x.r.interest}</td><td>${x.r.interview}</td><td>${x.r.trial}</td><td>${x.r.exam}</td><td>${pc(x.r.interview,x.r.interest)}</td><td>${pc(x.r.trial,x.r.interest)}</td><td>${pc(x.r.exam,x.r.interest)}</td><td>${x.r.opp}</td><td>${x.r.soft}</td><td>${x.r.train}</td></tr>`).join("")}</tbody></table></div>
+  return `<h2>增員</h2><div style="overflow-x:auto"><table class="stbl"><thead><tr><th>月份</th><th>興趣激發</th><th>面談</th><th>早會體驗</th><th>報名考照</th><th>面談率</th><th>體驗率</th><th>報名率</th><th>OPP</th><th>軟性活動</th><th>定期訓練</th><th>被拒絕</th></tr></thead>
+    <tbody>${rows.map(x=>`<tr><td>${x.m} 月</td><td>${x.r.interest}</td><td>${x.r.interview}</td><td>${x.r.trial}</td><td>${x.r.exam}</td><td>${pc(x.r.interview,x.r.interest)}</td><td>${pc(x.r.trial,x.r.interest)}</td><td>${pc(x.r.exam,x.r.interest)}</td><td>${x.r.opp}</td><td>${x.r.soft}</td><td>${x.r.train}</td><td>${x.r.reject}</td></tr>`).join("")}</tbody></table></div>
     <p class="note" style="margin:0;font-size:12px">人數都是不重複的人；面談率、體驗率、報名率的分母是「興趣激發」人數。</p>`;
 }
 function renderStats(){
@@ -1171,7 +1180,8 @@ function renderRecruits(){
 function recruitCardHTML(f,t){
   const steps=flow(f.type), base=parseD(f.date), g=supersededBy(f);
   return `<div class="card" style="gap:8px"><div class="row1 inline" style="flex-wrap:wrap"><span class="chip" style="--tc:var(--c-recruit);color:var(--tc);border-color:var(--tc)">${REVENTS[f.type]}</span><span style="margin-left:auto;font-family:var(--f-num);font-size:12px;color:var(--muted)">${fmtY(base)}</span></div>
-    ${g?`<div class="detail" style="font-weight:700">已進到「${REVENTS[g.type]}」，這個追蹤已停止</div>`:""}
+    ${g?`<div class="detail" style="font-weight:700">${g.type==="r_reject"?"之後又記錄了「談過被拒絕」":"已進到「"+REVENTS[g.type]+"」"}，這個追蹤已停止</div>`:""}
+    ${f.note?`<div class="detail" style="white-space:pre-line">筆記：${esc(f.note)}</div>`:""}
     <div class="steps">${steps.map(st=>{const n=st.day,k="fu:"+f.id+":"+n,dd=addDays(base,n),done=state.done[k];
       return `<button class="step ${state.skipped[k]?"skip":done?"done":dd<=t?"due":""}" data-toggle="${k}" title="${esc(st.title)}">${n<0?"考前"+(-n)+"天":n===0?"當天":"第"+n+"天"} ${dd.getMonth()+1}/${dd.getDate()}${state.skipped[k]?" 略過":""}</button>`}).join("")}</div>
     <div class="actions"><button class="btn small danger" data-delfu="${f.id}">刪除</button></div></div>`;
@@ -1221,11 +1231,13 @@ function recruitEventSheet(cid,type){
   openSheet(`<h3>${REVENTS[type]}</h3>
     <form id="rf" style="display:flex;flex-direction:column;gap:14px">
       <div class="field"><label for="rd">日期</label><input id="rd" type="date" value="${ymd(today())}" max="${ymd(today())}"></div>
-      <p class="note" style="margin:0">一個禮拜後會提醒你追蹤。${RSTAGE_OF[type]?"":"這是其他活動，不會改變增員階段。"}</p>
+      <p class="note" style="margin:0">${type==="r_reject"?"之後每個月提醒你關心一次（一年），他有新進展時會自動停止。":"一個禮拜後會提醒你追蹤。"}${RSTAGE_OF[type]?"":"這是其他活動，不會改變增員階段。"}</p>
+      <div class="field"><label for="rfn">筆記</label><textarea id="rfn" rows="3" placeholder="${type==="r_reject"?"例：目前工作穩定，家人也不太支持":"例：對收入制度有興趣，擔心沒有底薪"}"></textarea><span class="hint">家庭狀況等敏感資訊請寫模糊一點</span></div>
       <div class="actions"><button type="button" class="btn" data-close>取消</button><button class="btn primary" type="submit">儲存</button></div>
     </form>`,()=>{
     document.getElementById("rf").onsubmit=e=>{e.preventDefault(); const d=document.getElementById("rd").value; if(!d) return toast("請選擇日期");
-      state.followups.push({id:uid(),clientId:cid,type,date:d});
+      const note=document.getElementById("rfn").value.trim();
+      state.followups.push({id:uid(),clientId:cid,type,date:d,...(note?{note}:{})});
       const before=c.rstage||1; if(RSTAGE_OF[type]>before) c.rstage=RSTAGE_OF[type];
       save(); closeSheet(); openClient=null; listMode="recruits"; tab="clients"; query=""; render();
       toast("已記錄"+(c.rstage!==before?"，階段改為「"+RSTAGES[c.rstage].label+"」":""));};
