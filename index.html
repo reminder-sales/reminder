@@ -293,13 +293,13 @@ const DEFAULT_SETTINGS={
   ],
   meetSteps:[
     {day:0,title:"當天晚上：整理今天的三個重點",tip:"只寫他說的，不寫你要賣的。",tpl:"{name}你好，今天謝謝你撥時間！今天聊到的三個重點，我整理給你：\n1. \n2. \n3. "},
-    {day:3,title:"傳一個他沒問、但用得到的資訊",tip:"找一則跟他提過的事有關的新聞，附上連結一起傳。",tpl:"{name}你好，上次我們討論到這件事（他提過的事），這則新聞有提到，方向跟我們那天討論的差不多，你有空可以看看"},
+    {day:3,title:"傳一個他沒問、但用得到的資訊",tip:"找一則跟他提過的事有關的新聞，附上連結一起傳。",tpl:"{name}你好，上次我們聊到{topics}，{newsIntro}，方向跟我們那天討論的差不多，你有空可以看看"},
     {day:5,call:true,title:"打電話約訪",tip:"直接打電話約見面時間。沒接的話，傳下面這則留言請他回撥就好。",tpl:"{name}你好，剛剛打給你沒接到，你有空再回撥給我就好～"}
   ],
   proposalSteps:[
     {day:1,title:"確認收到，幫他抓重點",tip:"確認他看得懂，不催決定。把建議書濃縮成三句話。",tpl:"{name}你好，昨天的建議書我幫你整理成三個重點：\n1. 保障什麼：\n2. 每年保費：\n3. 跟你擔心的事有什麼關係：\n有看不懂的地方都可以直接問我。"},
     {day:2,title:"分享一個真實案例",tip:"用故事讓保障變具體，不要用數字壓人。案例記得去識別化。",tpl:"{name}你好，分享一個之前客戶的經驗，狀況跟你關心的很像，給你參考：\n（案例）"},
-    {day:3,title:"分享一則新聞",tip:"找一則跟他提過的事有關的新聞，附上連結一起傳。",tpl:"{name}你好，上次我們討論到的事（他提過的事），這則新聞有提到，方向跟我們那天討論的差不多，你有空可以看看"},
+    {day:3,title:"分享一則新聞",tip:"找一則跟他提過的事有關的新聞，附上連結一起傳。",tpl:"{name}你好，上次我們聊到{topics}，{newsIntro}，方向跟我們那天討論的差不多，你有空可以看看"},
     {day:4,title:"問一個回一句話就好的問題",tip:"給選項，回得越短越容易回。",tpl:"{name}你好，想請教一下，看完建議書，你覺得最需要再調整的是保費、保額，還是繳費年期？"},
     {day:5,title:"約時間定案：給兩個時間",tip:"給兩個時間，不問要不要。只要 10 分鐘，降低壓力。",tpl:"{name}你好，建議書如果有想調整的地方，我們可以一起確認。{next1}或{next2}晚上，哪天方便給我 10 分鐘？"}
   ],
@@ -723,6 +723,7 @@ function message(task){
   tpl=tpl.replaceAll("{name}","").replaceAll("您","你");
   const sl=slots(task.due);
   return tpl.replaceAll("{next1}",fmt(addDays(task.due,1))).replaceAll("{next2}",fmt(addDays(task.due,2))).replaceAll("{tue}",sl.tue).replaceAll("{thu}",sl.thu).replaceAll("{name}",task.c.name).replaceAll("{item}",task.item||"保單")
+    .replaceAll("{topics}",task.topicText||"的事（他提過的事）").replaceAll("{newsIntro}",(task.newsN||0)>1?"剛好整理了幾則相關的新聞":task.newsN===1?"剛好看到這則新聞有提到":"剛好看到一則相關的資訊（附上連結）")
     .replaceAll("{date}",task.dateText||fmtY(task.target)).replaceAll("{kind}",task.kind||"")
     .replaceAll("{premium}",task.premium||"（保費）").replaceAll("{waits}",task.waits||"無")
     .replaceAll("{health}",task.health?"\n・體況：這次可能會有體況的照會，所以不會馬上扣款；後續需要補病歷的話我會直接聯絡你。":"")
@@ -779,15 +780,17 @@ function taskHTML(k){
   let when;
   if(isFu) when=d<0?"逾期 "+(-d)+" 天":d===0?"今天":fmt(k.due);
   else when=dt<0?"已過 "+(-dt)+" 天":dt===0?"就是今天":(d<=0?"":"提醒 "+fmt(k.due)+" · ")+"還有 "+dt+" 天";
+  /* 要附新聞的那一步：每個選的主題各附一則 */
+  const arts=k.newsStep&&k.topic?pickNewsEach(k.c,k.topic):[], art=arts[0]||null;
+  if(k.newsStep){k.topicText=topicsOf(k.topic).map(x=>TOPICS[x]).join("和")||""; k.newsN=arts.length;}
   let msgs=k.alts?k.alts.map(a=>({label:a.label,text:message(Object.assign({},k,{stepTpl:a.tpl}))})):[{label:"",text:message(k)}];
-  const art=k.newsStep&&k.topic?pickNews(k.c,k.topic):null;
-  if(art) msgs=msgs.map(m=>({label:m.label,text:m.text+"\n"+art.title+"\n"+art.url,url:art.url}));
+  if(arts.length) msgs=msgs.map(m=>({label:m.label,text:m.text+"\n"+arts.map(a=>(arts.length>1?"【"+TOPICS[a.topicKey]+"】":"")+a.title+"\n"+a.url).join("\n\n"),url:arts.map(a=>a.url).join("|")}));
   return `<article class="task ${late?"overdue":""}" style="--tc:${ty.color}" data-card="${k.c.id}" title="點一下打開客戶資料">
     <div class="row1"><span class="chip">${ty.label}</span>${stageHTML(k.c)}<span class="who">${esc(k.c.name)}</span><span class="when">${esc(when)}</span><span class="go" aria-hidden="true">›</span></div>
     <div class="detail">${esc(k.detail)}</div>
     ${k.moreLater?`<div class="detail" style="font-weight:700">此客戶還有 ${k.moreLater} 次追蹤</div>`:""}
     ${k.tip?`<div class="tip"><b>訣竅</b>　${esc(k.tip)}</div>`:""}
-    ${k.newsStep?(art?`<div class="detail">會附上新聞（${TOPICS[art.topicKey]}）：${esc(art.title)}</div>`:`<div class="detail">${k.topic?"「"+topicLabel(k.topic)+"」目前沒有新聞素材":"這位客戶沒有選聊天主題，不會附新聞連結"}</div>`):""}
+    ${k.newsStep?(art?arts.map(a=>`<div class="detail">會附上新聞（${TOPICS[a.topicKey]}）：${esc(a.title)}</div>`).join(""):`<div class="detail">${k.topic?"「"+topicLabel(k.topic)+"」目前沒有新聞素材":"這位客戶沒有選聊天主題，不會附新聞連結"}</div>`):""}
     ${k.evNote?`<div class="detail" style="white-space:pre-line">當時筆記：${esc(k.evNote)}</div>`:""}
     ${k.c.opp?`<div class="detail" style="color:var(--c-anni);font-weight:700">商機：${esc(k.c.opp)}</div>`:""}
     ${tagsHTML(k.c)}${k.c.note?`<div class="detail">筆記：${esc(k.c.note)}</div>`:""}
@@ -1500,7 +1503,7 @@ function renderSettings(){
 function bindCommon(){
   view.querySelectorAll("[data-copy]").forEach(b=>b.onclick=()=>copy(fillGreet(b.dataset.copy),"訊息已複製，可貼到 LINE"));
   view.querySelectorAll("[data-line]").forEach(a=>a.onclick=()=>{copyQuiet(fillGreet(a.dataset.line));
-    if(a.dataset.news){const c=client(a.dataset.cid); if(c){c.sentNews=[...new Set([...(c.sentNews||[]),a.dataset.news])]; save();}}toast("訊息已複製，打開 LINE 後貼上");});
+    if(a.dataset.news){const c=client(a.dataset.cid); if(c){c.sentNews=[...new Set([...(c.sentNews||[]),...a.dataset.news.split("|")])]; save();}}toast("訊息已複製，打開 LINE 後貼上");});
   view.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>{openClient=b.dataset.open;render();});
   view.querySelectorAll("[data-card]").forEach(el=>el.onclick=e=>{if(e.target.closest("button,a,input,textarea,select"))return;openClient=el.dataset.card;render();});
   view.querySelectorAll("[data-claim]").forEach(b=>{const prev=b.onclick; b.onclick=e=>{
@@ -1779,7 +1782,7 @@ function claimSheet(clientId){
 const COMBOS={ip:{label:"激發興趣＋給建議書",base:"proposal"},ipd:{label:"激發興趣＋給建議書＋簽約",base:"deal"}};
 function baseType(v){return COMBOS[v]?COMBOS[v].base:v}
 /* ---------- 聊天主題與新聞素材（news.json 每週一自動更新） ---------- */
-const TOPICS={cancer:"癌症治療",retire:"退休現金流",estate:"房地產活化",young:"年輕人現金流"};
+const TOPICS={cancer:"癌症治療",retire:"退休現金流",estate:"資產活化",young:"年輕人現金流"};
 const NEWS_KEY="agentReminder.news";
 let NEWS=(()=>{try{return JSON.parse(localStorage.getItem(NEWS_KEY))||null}catch(e){return null}})();
 /* ---------- 更新公告（notice.json，由開發者在 GitHub 上更新） ---------- */
@@ -1810,6 +1813,10 @@ function topicsOf(t){return (Array.isArray(t)?t:t?[t]:[]).filter(k=>TOPICS[k])}
 function topicLabel(t){return topicsOf(t).map(k=>TOPICS[k]).join("、")}
 function clientTopic(c,f){if(f&&topicsOf(f.topic).length) return topicsOf(f.topic); const g=state.followups.filter(x=>x.clientId===c.id&&topicsOf(x.topic).length).sort((a,b)=>b.date.localeCompare(a.date))[0]; return g?topicsOf(g.topic):undefined}
 /* 多個主題時輪流挑，先挑這位客戶還沒收過的新聞 */
+function pickNewsEach(c,topic){const sent=c.sentNews||[], out=[];
+  for(const k of topicsOf(topic)){const items=((NEWS&&NEWS.topics&&NEWS.topics[k])||[]).filter(a=>!a.pinned&&!out.some(o=>o.url===a.url));
+    const a=items.find(x=>!sent.includes(x.url))||items[0]; if(a) out.push(Object.assign({topicKey:k},a));}
+  return out;}
 function pickNews(c,topic){const ts=topicsOf(topic), lists=ts.map(k=>((NEWS&&NEWS.topics&&NEWS.topics[k])||[]).filter(a=>!a.pinned).map(a=>Object.assign({topicKey:k},a)));  /* 官方統計資料不自動附給客戶 */
   const all=[]; for(let i=0;i<Math.max(0,...lists.map(l=>l.length));i++) lists.forEach(l=>{if(l[i]) all.push(l[i]);});
   const sent=c.sentNews||[]; return all.find(a=>!sent.includes(a.url))||all[0]||null}
