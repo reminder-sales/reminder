@@ -172,6 +172,10 @@ select:disabled{opacity:.45}
 .mstat b{font-family:var(--f-num);font-size:22px;line-height:1.2}
 .mstat span{font-size:12px;line-height:1.3}
 .mstat small{font-size:11px;color:var(--muted)}
+.mlink.cstat{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 12px;text-align:left}
+.cstat .cs-l{display:flex;flex-direction:column;flex:none}.cstat .cs-l small{font-size:11px;color:var(--muted);font-family:var(--f-num)}
+.cstat .cs-v{display:flex;flex-wrap:wrap;gap:4px 12px;flex:1;min-width:0;font-size:13px;color:var(--muted)}.cstat .cs-v b{color:var(--ink);font-family:var(--f-num);font-size:15px}
+.cstat .cs-v .sw{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:4px;vertical-align:middle}.cstat .cs-go{color:var(--muted);font-size:20px}
 .mlink{border:none;background:none;padding:0;width:100%;cursor:pointer;font:inherit;color:inherit;text-align:center}
 .sw{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px;vertical-align:middle}
 .legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--ink)}
@@ -900,7 +904,8 @@ function metrics(st,en){
   const ref=new Date(Math.min(en-864e5,today().getTime())), from=addDays(ref,-44);
   const over=Object.keys(days).filter(cid=>Object.keys(days[cid]).length>=4&&!state.followups.some(f=>f.clientId===cid&&f.type==="deal"&&parseD(f.date)>=from&&parseD(f.date)<=ref));
   const overVisits=over.reduce((a,cid)=>a+Object.keys(days[cid]).length,0);
-  return {visits,people:Object.keys(days).length,repeat,over,overPeople:over.length,overVisits,
+  const overCount={}; for(const cid of over) overCount[cid]=Object.keys(days[cid]).length;
+  return {visits,people:Object.keys(days).length,repeat,over,overCount,overPeople:over.length,overVisits,
     interest:fs.filter(f=>f.type==="meet"&&(f.track||f.interest)).length, proposal:fs.filter(f=>f.type==="proposal").length, deal:fs.filter(f=>f.type==="deal").reduce((a,f)=>a+(f.cases||1),0)};
 }
 const RATES=[["重複見面","repeat","visits"],["興趣率","interest","visits"],["建議書率","proposal","visits"],["成交率","deal","visits"]];  /* 分母都是見面次數 */
@@ -918,17 +923,25 @@ function overHTML(label,m){
 }
 function rateRow(label,m,range){return `<div class="rrow"><div class="rlabel"><b>${label}</b><small>${range}</small></div>${RATES.map(([l,n,d])=>`<div class="rcell"><b>${pct(m,n,d)}</b><small>${l}</small></div>`).join("")}</div>`}
 function monthStatsHTML(){
-  const {Y,mo}=curPeriod(), [st,en]=monthRange(Y,mo), [pst,pen]=monthRange(Y,mo-1);
-  const [qs,qe]=last90(0);
-  const m=metrics(st,en), pm=metrics(pst,pen), qm=metrics(qs,qe);
-  const tiles=[["見面",m.visits,`${m.people} 位不同的人`,`上個月 ${pm.visits} 次`,"var(--s1)"],
-    ["有興趣",m.interest,"",`上個月 ${pm.interest} 次`,"var(--s2)"],["建議書",m.proposal,"",`上個月 ${pm.proposal} 次`,"var(--s3)"],["簽約",m.deal,"",`上個月 ${pm.deal} 件`,"var(--s4)"]];
-  return `<section class="section"><h2>本期成果 <span style="font-weight:400;letter-spacing:0">${md(st)}～${md(new Date(en-864e5))}</span></h2>
-    <button class="mlink" id="goStats" aria-label="看全年每月變化" style="display:flex;flex-direction:column;gap:8px">
-    <div class="mstats">${tiles.map(([l,v,sub,prev,col])=>`<div class="mstat"><b><i class="sw" style="background:${col}"></i>${v}</b><span>${l==="簽約"?"簽約件數":l+"次數"}</span><span class="sub">${sub}</span><small>${prev}</small></div>`).join("")}</div>
-    <div class="rates">${rateRow("本月",m,md(st)+"～"+md(new Date(en-864e5)))}</div></button>
-    <span class="hint" style="font-size:12px;color:var(--muted);text-align:right">看全年/季 ›</span>
-    </section>`;
+  const {Y,mo}=curPeriod(), [st,en]=monthRange(Y,mo), m=metrics(st,en);
+  return compactStats("本月",md(st)+"～"+md(new Date(en-864e5)),[["見面",m.visits,"var(--s1)"],["興趣",m.interest,"var(--s2)"],["建議書",m.proposal,"var(--s3)"],["簽約",m.deal,"var(--s4)"]]);
+}
+/* 今日頁只放一行本月數字，點進去看完整統計 */
+function compactStats(label,range,items){
+  return `<button class="mlink cstat" id="goStats" aria-label="看完整統計"><span class="cs-l"><b>${label}</b><small>${range}</small></span>
+    <span class="cs-v">${items.map(([l,v,col])=>`<span><i class="sw" style="background:${col}"></i>${l} <b>${v}</b></span>`).join("")}</span><span class="cs-go" aria-hidden="true">›</span></button>`;
+}
+/* 過度拜訪提醒：近 90 天見同一位客戶 4 次以上、45 天內沒成交才出現；按「知道了」後，見面次數再增加才會再提醒 */
+function overAlertHTML(){
+  const [qs,qe]=last90(0), m=metrics(qs,qe), ack=state.overAck||{};
+  const cnt=cid=>m.overCount[cid]||0;
+  const list=m.over.filter(cid=>client(cid)&&isClientRole(client(cid))&&cnt(cid)>(ack[cid]||0));
+  if(!list.length) return "";
+  return `<div class="card" style="border:1.5px solid var(--c-rider);gap:8px">
+    <b style="color:var(--c-rider)">⚠️ 過度拜訪提醒</b>
+    <div style="font-size:14px;line-height:1.6">這${list.length>1?" "+list.length+" 位":"位"}客戶近 90 天見了 4 次以上，45 天內還沒成交。想想下一步要怎麼推進，或先把時間留給其他客戶。</div>
+    <div class="match">${list.map(cid=>`<button data-open="${cid}">${esc(client(cid).name)}（${cnt(cid)} 次）</button>`).join("")}</div>
+    <div class="actions"><button class="btn small" id="overAck">知道了</button></div></div>`;
 }
 /* ---------- 全年趨勢 ---------- */
 let statsYear=null;
@@ -936,14 +949,8 @@ function rmetrics(st,en){const fs=state.followups.filter(f=>{const d=parseD(f.da
   const n=t=>new Set(fs.filter(f=>f.type===t).map(f=>f.clientId)).size;
   return {interest:n("r_interest"),interview:n("r_interview"),trial:n("r_trial"),exam:n("r_exam"),opp:n("r_opp"),soft:n("r_soft"),train:n("r_train"),reject:n("r_reject")};}
 function recruitPeriodHTML(){
-  const {Y,mo}=curPeriod(), [st,en]=monthRange(Y,mo), [pst,pen]=monthRange(Y,mo-1), r=rmetrics(st,en), pr=rmetrics(pst,pen);
-  const pc=(a,b)=>b?Math.round(a/b*100)+"%":"—";
-  const tiles=[["興趣激發",r.interest,pr.interest],["面談",r.interview,pr.interview],["早會體驗",r.trial,pr.trial],["報名考照",r.exam,pr.exam]];
-  return `<section class="section"><h2>本期增員 <span style="font-weight:400;letter-spacing:0">${md(st)}～${md(new Date(en-864e5))}</span></h2>
-    <button class="mlink" id="goStats" style="display:flex;flex-direction:column;gap:8px"><div class="mstats">${tiles.map(([l,v,pv])=>`<div class="mstat"><b><i class="sw" style="background:var(--c-recruit)"></i>${v}</b><span>${l}人數</span><small>上個月 ${pv} 人</small></div>`).join("")}</div>
-    <div class="rates"><div class="rrow" style="grid-template-columns:minmax(0,1.1fr) repeat(3,minmax(0,1fr))"><div class="rlabel"><b>本月</b><small>分母：興趣激發人數</small></div><div class="rcell"><b>${pc(r.interview,r.interest)}</b><small>面談率</small></div><div class="rcell"><b>${pc(r.trial,r.interest)}</b><small>體驗率</small></div><div class="rcell"><b>${pc(r.exam,r.interest)}</b><small>報名率</small></div></div></div>
-    <div style="font-size:12px;color:var(--muted);text-align:left">其他活動：OPP ${r.opp} 人・軟性活動 ${r.soft} 人・定期訓練 ${r.train} 人・被拒絕 ${r.reject} 人</div></button>
-    <span class="hint" style="font-size:12px;color:var(--muted);text-align:right">看全年 ›</span></section>`;
+  const {Y,mo}=curPeriod(), [st,en]=monthRange(Y,mo), r=rmetrics(st,en), c="var(--c-recruit)";
+  return compactStats("本月增員",md(st)+"～"+md(new Date(en-864e5)),[["興趣激發",r.interest,c],["面談",r.interview,c],["早會體驗",r.trial,c],["報名考照",r.exam,c]]);
 }
 function recruitStatsHTML(months){
   if(!state.clients.some(isRecruit)) return "";
@@ -982,8 +989,8 @@ function renderStats(){
         return `<polyline points="${pts.map(p=>p.join(",")).join(" ")}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`+pts.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="${col}" stroke="var(--surface)" stroke-width="2"/>`).join("");}).join("")}
       <rect x="${L-10}" y="0" width="${pw+20}" height="${H}" fill="transparent" class="hit"/>
     </svg></div>`;
-  const rateTable=(rows,label)=>`<div style="overflow-x:auto"><table class="stbl"><thead><tr><th>${label}</th>${RATES.map(([l])=>`<th>${l}</th>`).join("")}<th>見面次數</th><th>不同的人</th><th>重複見面次數</th><th>過度拜訪佔比</th><th>過度拜訪人數</th><th>有興趣</th><th>建議書</th><th>簽約</th></tr></thead>
-    <tbody>${rows.map(r=>`<tr${r.cur?' class="cur"':""}><td>${r.name}</td>${r.mt?RATES.map(([,n,d])=>`<td>${pct(r.mt,n,d)}</td>`).join("")+["visits","people","repeat"].map(k=>`<td>${r.mt[k]}</td>`).join("")+`<td>${pct(r.mt,"overVisits","visits")}</td><td>${r.mt.overPeople}</td>`+["interest","proposal","deal"].map(k=>`<td>${r.mt[k]}</td>`).join(""):`<td colspan="13" style="text-align:center;color:var(--muted)">還沒到</td>`}</tr>`).join("")}</tbody></table></div>`;
+  const rateTable=(rows,label)=>`<div style="overflow-x:auto"><table class="stbl"><thead><tr><th>${label}</th>${RATES.map(([l])=>`<th>${l}</th>`).join("")}<th>見面次數</th><th>不同的人</th><th>重複見面次數</th><th>有興趣</th><th>建議書</th><th>簽約</th></tr></thead>
+    <tbody>${rows.map(r=>`<tr${r.cur?' class="cur"':""}><td>${r.name}</td>${r.mt?RATES.map(([,n,d])=>`<td>${pct(r.mt,n,d)}</td>`).join("")+["visits","people","repeat"].map(k=>`<td>${r.mt[k]}</td>`).join("")+["interest","proposal","deal"].map(k=>`<td>${r.mt[k]}</td>`).join(""):`<td colspan="11" style="text-align:center;color:var(--muted)">還沒到</td>`}</tr>`).join("")}</tbody></table></div>`;
   const yr=metrics(new Date(Y-1,11,25),new Date(Y,11,25));
   view.innerHTML=`
     <button class="backlink" id="back">‹ 返回</button>
@@ -991,7 +998,7 @@ function renderStats(){
       <div class="seg"><button id="yPrev" aria-label="上一年">‹ ${Y-1}</button>${Y<cur.Y?`<button id="yNext" aria-label="下一年">${Y+1} ›</button>`:""}</div></div>
     <details class="calc"><summary>計算方式 ›</summary><p class="note" style="margin:6px 0 0">每個月從前一個月 25 日算到當月 24 日，例如「12 月」是 11/25～12/24。季的數字是從今天往前推 90 天。見面、遞建議書、簽約、辦理賠都算見面，同一位客戶同一天只算 1 次；有興趣、建議書、簽約直接算次數。重複見面：同一期內第 2 次以後再見同一位客戶，不管那次有沒有進展都算。過度拜訪：同一期內見同一位客戶 4 次以上，而且 45 天內沒有成交；佔比 = 這些客戶的見面次數 ÷ 總見面次數，建議 15% 以下。轉換率的分母都是見面次數：興趣率 = 有興趣次數 ÷ 見面次數、建議書率 = 建議書次數 ÷ 見面次數、成交率 = 簽約件數 ÷ 見面次數。</p></details>
     ${(()=>{const t=today(), [ms,me]=monthRange(cur.Y,cur.mo), [qs,qe]=last90(0), m=metrics(ms,me), qm=metrics(qs,qe);
-      return `<div class="rates">${rateRow("本月",m,md(ms)+"～"+md(new Date(me-864e5)))}${rateRow("近 90 天",qm,md(qs)+"～"+md(new Date(qe-864e5)))}</div>${overHTML("本月",m)}${overHTML("近 90 天",qm)}`;})()}
+      return `<div class="rates">${rateRow("本月",m,md(ms)+"～"+md(new Date(me-864e5)))}${rateRow("近 90 天",qm,md(qs)+"～"+md(new Date(qe-864e5)))}</div>`;})()}
     ${recruitStatsHTML(months)}
     <h2>近 90 天（每季）</h2>
     ${rateTable([{name:"近 90 天<br><small>"+md(q1s)+"～"+md(new Date(q1e-864e5))+"</small>",mt:metrics(q1s,q1e),cur:true},{name:"再前 90 天<br><small>"+md(q2s)+"～"+md(new Date(q2e-864e5))+"</small>",mt:metrics(q2s,q2e)}],"期間")}
@@ -1031,6 +1038,7 @@ function renderToday(){
     ${noticeHTML()}
     ${state.opps.filter(o=>!o.done).length?`<div class="banner"><span>早會商機還有 <b>${state.opps.filter(o=>!o.done).length}</b> 筆未處理</span><button class="btn small" id="goOpps">查看</button></div>`:""}
     ${state.seeded?`<div class="banner"><span>目前顯示的是<b>範例客戶</b>，看懂之後可以一鍵清除。</span><button class="btn small" id="clearSeed">清除範例</button></div>`:""}
+    ${appMode==="recruit"?"":overAlertHTML()}
     ${appMode==="recruit"?recruitPeriodHTML():monthStatsHTML()}
     <section class="section"><h2>今天要聯絡 <span class="count">${due.length}</span></h2>
       ${sum?`<div class="summary">${sum}</div>`:""}
@@ -1042,6 +1050,7 @@ function renderToday(){
       ${recentShown().map(r=>`<div class="recent"><span><b>${esc(r.who)}</b>．${esc(r.what)}．${r.skip?"略過":"已聯絡"}．${fmt(new Date(r.at))}</span><button class="btn small" data-undo="${esc(r.key)}">改回未聯絡</button></div>`).join("")}
     </section>`:""}`;
   bindCommon(); bindNotice();
+  const oa=document.getElementById("overAck"); if(oa) oa.onclick=()=>{const [qs,qe]=last90(0), m=metrics(qs,qe); state.overAck=Object.assign({},state.overAck,m.overCount); save(); render();};
   const gs=document.getElementById("goStats"); if(gs) gs.onclick=()=>{statsYear=null;tab="stats";render();};
   const bs=document.getElementById("backSales"); if(bs) bs.onclick=()=>setMode("sales");
   const go=document.getElementById("goOpps"); if(go) go.onclick=()=>{tab="opps";render();};
