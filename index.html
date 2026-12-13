@@ -787,7 +787,7 @@ function taskHTML(k){
     <div class="detail">${esc(k.detail)}</div>
     ${k.moreLater?`<div class="detail" style="font-weight:700">此客戶還有 ${k.moreLater} 次追蹤</div>`:""}
     ${k.tip?`<div class="tip"><b>訣竅</b>　${esc(k.tip)}</div>`:""}
-    ${k.newsStep?(art?`<div class="detail">會附上新聞（${TOPICS[k.topic]}）：${esc(art.title)}</div>`:`<div class="detail">${k.topic?"「"+TOPICS[k.topic]+"」目前沒有新聞素材":"這位客戶沒有選聊天主題，不會附新聞連結"}</div>`):""}
+    ${k.newsStep?(art?`<div class="detail">會附上新聞（${TOPICS[art.topicKey]}）：${esc(art.title)}</div>`:`<div class="detail">${k.topic?"「"+topicLabel(k.topic)+"」目前沒有新聞素材":"這位客戶沒有選聊天主題，不會附新聞連結"}</div>`):""}
     ${k.evNote?`<div class="detail" style="white-space:pre-line">當時筆記：${esc(k.evNote)}</div>`:""}
     ${k.c.opp?`<div class="detail" style="color:var(--c-anni);font-weight:700">商機：${esc(k.c.opp)}</div>`:""}
     ${tagsHTML(k.c)}${k.c.note?`<div class="detail">筆記：${esc(k.c.note)}</div>`:""}
@@ -1313,7 +1313,7 @@ function renderClient(id){
     <section class="section"><div class="inline" style="justify-content:space-between"><h2>追蹤流程</h2></div>
       <div class="actions"><button class="btn" data-addfu="meet">＋ 剛見完客戶</button><button class="btn" data-addfu="proposal">＋ 剛給建議書</button><button class="btn" data-addfu="deal">＋ 剛成交</button><button class="btn" data-addfu="ip">＋ 興趣＋建議書</button><button class="btn" data-addfu="ipd">＋ 興趣＋建議書＋簽約</button><button class="btn" data-addfu="claim">＋ 辦理賠</button></div>
       ${fuListHTML(fus,f=>{if(f.type==="claim") return claimCardHTML(f);const steps=flow(f.type);const base=parseD(f.date);
-        return `<div class="card" style="gap:8px"><div class="row1 inline" style="flex-wrap:wrap"><span class="chip" style="--tc:${TYPES[f.type].color};color:var(--tc);border-color:var(--tc)">${f.type==="meet"&&!f.track?(f.interest?"見面紀錄（有興趣）":"見面紀錄"):f.noTrack?"建議書紀錄":TYPES[f.type].label}</span><b>${esc(f.item||"")}</b>${f.topic?`<span class="ctag">${TOPICS[f.topic]}</span>`:""}${f.type==="deal"&&(f.cases||1)>1?`<span class="ctag">${f.cases} 件</span>`:""}${f.health?`<span class="ctag" style="background:var(--warn-bg);color:var(--c-rider)">有體況</span>`:""}${f.premium?`<span class="detail">保費 ${esc(f.premium)}</span>`:""}<span style="margin-left:auto;font-family:var(--f-num);font-size:12px;color:var(--muted)">${fmtY(base)}</span></div>
+        return `<div class="card" style="gap:8px"><div class="row1 inline" style="flex-wrap:wrap"><span class="chip" style="--tc:${TYPES[f.type].color};color:var(--tc);border-color:var(--tc)">${f.type==="meet"&&!f.track?(f.interest?"見面紀錄（有興趣）":"見面紀錄"):f.noTrack?"建議書紀錄":TYPES[f.type].label}</span><b>${esc(f.item||"")}</b>${topicsOf(f.topic).map(k=>`<span class="ctag">${TOPICS[k]}</span>`).join("")}${f.type==="deal"&&(f.cases||1)>1?`<span class="ctag">${f.cases} 件</span>`:""}${f.health?`<span class="ctag" style="background:var(--warn-bg);color:var(--c-rider)">有體況</span>`:""}${f.premium?`<span class="detail">保費 ${esc(f.premium)}</span>`:""}<span style="margin-left:auto;font-family:var(--f-num);font-size:12px;color:var(--muted)">${fmtY(base)}</span></div>
         ${(()=>{const g=supersededBy(f);return g&&!(f.type==="meet"&&!f.track)?`<div class="detail" style="font-weight:700">${fmt(parseD(g.date)).replace(/（.）/,"")} 已進到「${{meet:"見面",proposal:"建議書",deal:"成交"}[g.type]}」，這個追蹤已停止</div>`:"";})()}
         ${f.noTrack?`<div class="detail">只記錄給建議書，追蹤以成交為主</div><div class="actions"><button class="btn small danger" data-delfu="${f.id}">刪除</button></div></div>`:f.type==="meet"&&!f.track?`<div class="detail">${f.interest?"有激發興趣，":""}只記錄見面，沒有啟動追蹤</div><div class="actions"><button class="btn small" data-track="${f.id}">啟動見面後追蹤</button><button class="btn small danger" data-delfu="${f.id}">刪除</button></div></div>`:`
         ${dealMerged(f)?`<div class="detail">已和同一天的成交合併成一組追蹤</div>`:`<div class="steps">${steps.map(st=>{const n=st.day,k="fu:"+f.id+":"+n,dd=addDays(base,n),done=state.done[k];
@@ -1802,11 +1802,17 @@ function bindNotice(){view.querySelectorAll("[data-nread]").forEach(b=>b.onclick
 function loadNews(){
   try{fetch("news.json",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.topics){NEWS=j;try{localStorage.setItem(NEWS_KEY,JSON.stringify(j))}catch(e){} if(tab==="opps"||tab==="today"||tab==="upcoming") render();}}).catch(()=>{});}catch(e){}
 }
-function topicPick(id,cur){return `<div class="field"><label>這次主要聊的主題</label><div class="tagpick" id="${id}">${Object.entries(TOPICS).map(([k,v])=>`<button type="button" data-topic="${k}" aria-pressed="${k===cur}">${v}</button>`).join("")}</div></div>`}
-function bindTopicPick(id){const el=document.getElementById(id); if(!el) return; el.querySelectorAll("[data-topic]").forEach(b=>b.onclick=()=>{const on=b.getAttribute("aria-pressed")==="true"; el.querySelectorAll("[data-topic]").forEach(x=>x.setAttribute("aria-pressed","false")); if(!on) b.setAttribute("aria-pressed","true");});}
-function readTopic(id){const b=document.querySelector(`#${id} [aria-pressed="true"]`);return b?b.dataset.topic:undefined}
-function clientTopic(c,f){if(f&&f.topic) return f.topic; const g=state.followups.filter(x=>x.clientId===c.id&&x.topic).sort((a,b)=>b.date.localeCompare(a.date))[0]; return g&&g.topic}
-function pickNews(c,topic){const items=((NEWS&&NEWS.topics&&NEWS.topics[topic])||[]).filter(a=>!a.pinned);  /* 官方統計資料不自動附給客戶 */ const sent=c.sentNews||[]; return items.find(a=>!sent.includes(a.url))||items[0]||null}
+function topicPick(id,cur){return `<div class="field"><label>這次主要聊的主題（可複選）</label><div class="tagpick" id="${id}">${Object.entries(TOPICS).map(([k,v])=>`<button type="button" data-topic="${k}" aria-pressed="${k===cur}">${v}</button>`).join("")}</div></div>`}
+function bindTopicPick(id){const el=document.getElementById(id); if(!el) return; el.querySelectorAll("[data-topic]").forEach(b=>b.onclick=()=>b.setAttribute("aria-pressed",b.getAttribute("aria-pressed")==="true"?"false":"true"));}
+/* 主題可以複選：一個主題存成文字，多個存成陣列 */
+function readTopic(id){const ks=[...document.querySelectorAll(`#${id} [aria-pressed="true"]`)].map(b=>b.dataset.topic); return !ks.length?undefined:ks.length===1?ks[0]:ks}
+function topicsOf(t){return (Array.isArray(t)?t:t?[t]:[]).filter(k=>TOPICS[k])}
+function topicLabel(t){return topicsOf(t).map(k=>TOPICS[k]).join("、")}
+function clientTopic(c,f){if(f&&topicsOf(f.topic).length) return topicsOf(f.topic); const g=state.followups.filter(x=>x.clientId===c.id&&topicsOf(x.topic).length).sort((a,b)=>b.date.localeCompare(a.date))[0]; return g?topicsOf(g.topic):undefined}
+/* 多個主題時輪流挑，先挑這位客戶還沒收過的新聞 */
+function pickNews(c,topic){const ts=topicsOf(topic), lists=ts.map(k=>((NEWS&&NEWS.topics&&NEWS.topics[k])||[]).filter(a=>!a.pinned).map(a=>Object.assign({topicKey:k},a)));  /* 官方統計資料不自動附給客戶 */
+  const all=[]; for(let i=0;i<Math.max(0,...lists.map(l=>l.length));i++) lists.forEach(l=>{if(l[i]) all.push(l[i]);});
+  const sent=c.sentNews||[]; return all.find(a=>!sent.includes(a.url))||all[0]||null}
 function comboExtras(combo,clientId,date,item){
   if(!COMBOS[combo]) return [];
   const out=[{id:uid(),clientId,type:"meet",date,interest:true,track:false}];
