@@ -456,6 +456,7 @@ const TYPES={
   promo:{label:"健康優惠",color:"var(--c-wait)"},
   pay:{label:"繳費提醒",color:"var(--c-anni)"},
   claim:{label:"理賠追蹤",color:"var(--c-claim)"},
+  svc:{label:"保全變更",color:"var(--c-wait)"},
   r_interest:{label:"增員追蹤",color:"var(--c-recruit)"},
   r_interview:{label:"增員追蹤",color:"var(--c-recruit)"},
   r_trial:{label:"增員追蹤",color:"var(--c-recruit)"},
@@ -584,13 +585,14 @@ function buildTasks(){
   const grace=addDays(t,-30);
   for(const f of state.followups){
     const c=client(f.clientId); if(!c) continue;
-    if(f.type==="claim"){  /* 理賠：送件後每 2 天檢查一次，直到理賠完成 */
+    if(CASES[f.type]){  /* 理賠每 2 天、保全變更先 3 天再每 7 天檢查一次，直到辦完 */
+      const cf=CASES[f.type];
       if(f.claimDone) continue;
-      const due=parseD(f.nextCheck||ymd(addDays(parseD(f.date),2)));
+      const due=parseD(f.nextCheck||ymd(addDays(parseD(f.date),cf.first)));
       const last=(f.log||[]).slice(-1)[0];
-      out.push({key:"cl:"+f.id+":"+ymd(due),type:"claim",c,due,target:due,fid:f.id,item:f.item,
-        tip:"先查一下理賠進度：需要補文件就通知客戶；理賠完成就跟客戶報告；還在審核就兩天後再看。",
-        detail:(f.item||"理賠")+" · "+fmtY(parseD(f.date))+" 送件"+(last?" · 上次："+last.text+"（"+fmt(parseD(last.date))+"）":"")});
+      out.push({key:"cl:"+f.id+":"+ymd(due),type:f.type,c,due,target:due,fid:f.id,item:f.item||(f.type==="svc"?"保全變更":f.item),
+        tip:cf.tip,
+        detail:(f.item||(f.type==="svc"?"保全變更":"理賠"))+" · "+fmtY(parseD(f.date))+" 送件"+(last?" · 上次："+last.text+"（"+fmt(parseD(last.date))+"）":"")});
       continue;
     }
     if(f.type==="meet"&&!f.track) continue;  /* 單純見面只記錄，不啟動見面後追蹤 */
@@ -798,10 +800,10 @@ function taskHTML(k){
     ${k.evNote?`<div class="detail" style="white-space:pre-line">當時筆記：${esc(k.evNote)}</div>`:""}
     ${k.c.opp?`<div class="detail" style="color:var(--c-anni);font-weight:700">商機：${esc(k.c.opp)}</div>`:""}
     ${tagsHTML(k.c)}${k.c.note?`<div class="detail">筆記：${esc(k.c.note)}</div>`:""}
-    ${k.type==="claim"?`<div class="actions">
-      <a class="btn small line" data-line="${esc(message(Object.assign({},k,{stepTpl:CLAIM_TPL.docs})))}" data-claim="docs" data-fid="${k.fid}" href="https://line.me/R/nv/chat" target="_blank" rel="noopener">需要補文件：複製並開 LINE</a>
-      <a class="btn small line" data-line="${esc(message(Object.assign({},k,{stepTpl:CLAIM_TPL.done})))}" data-claim="done" data-fid="${k.fid}" href="https://line.me/R/nv/chat" target="_blank" rel="noopener">理賠完成：複製並開 LINE</a></div>
-      <button class="donebtn" data-claim="wait" data-fid="${k.fid}">還在審核，兩天後再檢查</button></article>`:
+    ${CASES[k.type]?`<div class="actions">
+      <a class="btn small line" data-line="${esc(message(Object.assign({},k,{stepTpl:CASES[k.type].tpl().docs})))}" data-claim="docs" data-fid="${k.fid}" href="https://line.me/R/nv/chat" target="_blank" rel="noopener">${k.type==="svc"?"需要補資料":"需要補文件"}：複製並開 LINE</a>
+      <a class="btn small line" data-line="${esc(message(Object.assign({},k,{stepTpl:CASES[k.type].tpl().done})))}" data-claim="done" data-fid="${k.fid}" href="https://line.me/R/nv/chat" target="_blank" rel="noopener">${CASES[k.type].doneL}：複製並開 LINE</a></div>
+      <button class="donebtn" data-claim="wait" data-fid="${k.fid}">${CASES[k.type].waitL}，${dayWord(CASES[k.type].wait)}天後再檢查</button></article>`:
     k.type==="appt"?`<div class="inline" style="flex-wrap:wrap"><input type="datetime-local" id="ap_${k.fid}" aria-label="預定見面時間" style="flex:1;min-width:180px;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:6px"><button class="btn small primary" data-apsave="${k.fid}">儲存見面時間</button></div>
     <div class="actions"><button class="btn small" data-apsnooze="${k.fid}">還沒約到，明天再提醒</button><button class="btn small" data-done="${esc(k.key)}">不用約了</button></div></article>`:
     k.type==="deliver"?`<div class="actions"><button class="btn small" data-resched="${k.fid}" data-rfield="deliver">客戶改時間</button></div><button class="donebtn" data-done="${esc(k.key)}">✓ 已送保單 <small>按這裡完成</small></button><div class="skiprow"><button class="skipbtn" data-skip="${esc(k.key)}">略過這次</button>${skipCountHTML(k.c)}</div></article>`:
@@ -857,15 +859,15 @@ function fuListHTML(fus,card){
       <div class="section" style="margin-top:8px">${off.map(card).join("")}</div></details>`:"");
 }
 function claimCardHTML(f){
-  const log=f.log||[];
-  return `<div class="card" style="gap:8px"><div class="row1 inline" style="flex-wrap:wrap"><span class="chip" style="--tc:var(--c-claim);color:var(--tc);border-color:var(--tc)">理賠追蹤</span><b>${esc(f.item||"")}</b><span style="margin-left:auto;font-family:var(--f-num);font-size:12px;color:var(--muted)">${fmtY(parseD(f.date))} 送件</span></div>
-    <div class="detail" style="font-weight:700">${f.claimDone?"已理賠完成（"+fmtY(parseD(f.claimDone))+"）":"進行中，下次檢查 "+fmt(parseD(f.nextCheck||f.date))}</div>
-    ${log.length?`<div class="tl">${log.map(l=>`<span class="ev" style="--tc:var(--c-claim)">${fmt(parseD(l.date)).replace(/（.）/,"")} ${esc(l.text)}</span>`).join("<i>→</i>")}</div>`:""}
-    <div class="actions"><button class="btn small" data-claimtoggle="${f.id}">${f.claimDone?"重新開啟追蹤":"標記理賠完成"}</button><button class="btn small danger" data-delfu="${f.id}">刪除</button></div></div>`;
+  const log=f.log||[], cf=CASES[f.type], col=TYPES[f.type].color;
+  return `<div class="card" style="gap:8px"><div class="row1 inline" style="flex-wrap:wrap"><span class="chip" style="--tc:${col};color:var(--tc);border-color:var(--tc)">${cf.label}</span><b>${esc(f.item||"")}</b><span style="margin-left:auto;font-family:var(--f-num);font-size:12px;color:var(--muted)">${fmtY(parseD(f.date))} 送件</span></div>
+    <div class="detail" style="font-weight:700">${f.claimDone?"已"+cf.doneL+"（"+fmtY(parseD(f.claimDone))+"）":"進行中，下次檢查 "+fmt(parseD(f.nextCheck||f.date))}</div>
+    ${log.length?`<div class="tl">${log.map(l=>`<span class="ev" style="--tc:${col}">${fmt(parseD(l.date)).replace(/（.）/,"")} ${esc(l.text)}</span>`).join("<i>→</i>")}</div>`:""}
+    <div class="actions"><button class="btn small" data-claimtoggle="${f.id}">${f.claimDone?"重新開啟追蹤":"標記"+cf.doneL}</button><button class="btn small danger" data-delfu="${f.id}">刪除</button></div></div>`;
 }
 function histHTML(c){
   const all=state.followups.filter(f=>f.clientId===c.id);
-  const fs=all.filter(f=>f.type!=="claim").sort((a,b)=>a.date.localeCompare(b.date));  /* 理賠不列入經營歷程的時間軸 */
+  const fs=all.filter(f=>!CASES[f.type]).sort((a,b)=>a.date.localeCompare(b.date));  /* 理賠不列入經營歷程的時間軸 */
   const visitDays=new Set([...all.filter(f=>VISIT_TYPES.includes(f.type)).map(f=>f.date),...all.map(f=>f.type==="deal"&&!dealMerged(f)?deliveredDate(f):"").filter(Boolean)]).size;  /* 見面次數含理賠，同一天算 1 次 */
   if(!fs.length) return visitDays?`<section class="section"><h2>經營歷程</h2><div class="card hist"><div class="stats"><div class="stat"><b>${visitDays}</b><span>見面</span></div><div class="stat"><b>0</b><span>建議書</span></div><div class="stat"><b>0</b><span>成交</span></div><div class="stat"><b>0</b><span>已聯絡</span></div></div></div></section>`:"";
   const n=t=>fs.filter(f=>f.type===t).length, ids=new Set(fs.map(f=>f.id));
@@ -1032,7 +1034,7 @@ function renderToday(){
   for(const k of allDue){const id=k.c.id; if(id in seen) seen[id]++; else {seen[id]=0; due.push(k);}}
   for(const k of due) k.moreLater=seen[k.c.id];
   const counts={}; for(const k of due){const g=k.type==="appt"||k.type==="visit"?"meet":k.type==="deliver"?"deal":k.type.startsWith("r_")?"r_interest":k.type; counts[g]=(counts[g]||0)+1;}
-  const SHORT={meet:"見面",proposal:"建議書",deal:"成交",anni:"週年",age:"跳歲",rider:"批註加費",wait:"等待期",fund:"基金進場",appt:"填時間",visit:"見面行程",claim:"理賠",deliver:"送保單",promo:"健康優惠",pay:"繳費",r_interest:"增員"};
+  const SHORT={meet:"見面",proposal:"建議書",deal:"成交",anni:"週年",age:"跳歲",rider:"批註加費",wait:"等待期",fund:"基金進場",appt:"填時間",visit:"見面行程",claim:"理賠",svc:"保全",deliver:"送保單",promo:"健康優惠",pay:"繳費",r_interest:"增員"};
   const sum=Object.entries(TYPES).filter(([k])=>k!=="appt"&&k!=="visit"&&!/^r_(?!interest$)/.test(k)&&counts[k]).map(([k,v])=>`<div class="sum" style="color:${v.color}"><b>${counts[k]||0}</b><span>${SHORT[k]}</span></div>`).join("");
   view.innerHTML=`
     ${noticeHTML()}
@@ -1323,8 +1325,8 @@ function renderClient(id){
         ${c.stageAutoOn&&c.stage!=="A"?`<span class="hint">${fmtY(parseD(c.stageAutoOn))} 因成交滿半年自動調整</span>`:""}</div>
     </div>
     <section class="section"><div class="inline" style="justify-content:space-between"><h2>追蹤流程</h2></div>
-      <div class="actions"><button class="btn" data-addfu="meet">＋ 剛見完客戶</button><button class="btn" data-addfu="proposal">＋ 剛給建議書</button><button class="btn" data-addfu="deal">＋ 剛成交</button><button class="btn" data-addfu="ip">＋ 興趣＋建議書</button><button class="btn" data-addfu="ipd">＋ 興趣＋建議書＋簽約</button><button class="btn" data-addfu="claim">＋ 辦理賠</button></div>
-      ${fuListHTML(fus,f=>{if(f.type==="claim") return claimCardHTML(f);const steps=flow(f.type);const base=parseD(f.date);
+      <div class="actions"><button class="btn" data-addfu="meet">＋ 剛見完客戶</button><button class="btn" data-addfu="proposal">＋ 剛給建議書</button><button class="btn" data-addfu="deal">＋ 剛成交</button><button class="btn" data-addfu="ip">＋ 興趣＋建議書</button><button class="btn" data-addfu="ipd">＋ 興趣＋建議書＋簽約</button><button class="btn" data-addfu="claim">＋ 辦理賠</button><button class="btn" data-addfu="svc">＋ 保全變更</button></div>
+      ${fuListHTML(fus,f=>{if(CASES[f.type]) return claimCardHTML(f);const steps=flow(f.type);const base=parseD(f.date);
         return `<div class="card" style="gap:8px"><div class="row1 inline" style="flex-wrap:wrap"><span class="chip" style="--tc:${TYPES[f.type].color};color:var(--tc);border-color:var(--tc)">${f.type==="meet"&&!f.track?(f.interest?"見面紀錄（有興趣）":"見面紀錄"):f.noTrack?"建議書紀錄":TYPES[f.type].label}</span><b>${esc(f.item||"")}</b>${topicsOf(f.topic).map(k=>`<span class="ctag">${TOPICS[k]}</span>`).join("")}${f.type==="deal"&&(f.cases||1)>1?`<span class="ctag">${f.cases} 件</span>`:""}${f.health?`<span class="ctag" style="background:var(--warn-bg);color:var(--c-rider)">有體況</span>`:""}${f.premium?`<span class="detail">保費 ${esc(f.premium)}</span>`:""}<span style="margin-left:auto;font-family:var(--f-num);font-size:12px;color:var(--muted)">${fmtY(base)}</span></div>
         ${(()=>{const g=supersededBy(f);return g&&!(f.type==="meet"&&!f.track)?`<div class="detail" style="font-weight:700">${fmt(parseD(g.date)).replace(/（.）/,"")} 已進到「${{meet:"見面",proposal:"建議書",deal:"成交"}[g.type]}」，這個追蹤已停止</div>`:"";})()}
         ${f.noTrack?`<div class="detail">只記錄給建議書，追蹤以成交為主</div><div class="actions"><button class="btn small danger" data-delfu="${f.id}">刪除</button></div></div>`:f.type==="meet"&&!f.track?`<div class="detail">${f.interest?"有激發興趣，":""}只記錄見面，沒有啟動追蹤</div><div class="actions"><button class="btn small" data-track="${f.id}">啟動見面後追蹤</button><button class="btn small danger" data-delfu="${f.id}">刪除</button></div></div>`:`
@@ -1394,7 +1396,7 @@ function renderClient(id){
   op.onblur=()=>{clearTimeout(opT);if((c.opp||"")!==op.value.trim()){c.opp=op.value.trim();save();savedMsg();}};
   nt.onblur=()=>{clearTimeout(ntT);if(c.note!==nt.value.trim()){c.note=nt.value.trim();save();savedMsg();}};
   view.querySelectorAll("#dStage [data-stage]").forEach(b=>b.onclick=()=>{c.stage=b.dataset.stage;save();renderClient(id);toast("已改為 "+c.stage+" 級");});
-  view.querySelectorAll("[data-addfu]").forEach(b=>b.onclick=()=>b.dataset.addfu==="claim"?claimSheet(id):followupSheet(id,b.dataset.addfu));
+  view.querySelectorAll("[data-addfu]").forEach(b=>b.onclick=()=>CASES[b.dataset.addfu]?claimSheet(id,b.dataset.addfu):followupSheet(id,b.dataset.addfu));
   view.querySelectorAll("[data-toggle]").forEach(b=>b.onclick=()=>{const k=b.dataset.toggle;if(state.done[k]){delete state.done[k];delete state.skipped[k];}else state.done[k]=Date.now();save();renderClient(id);});
   /* 日期欄：點到不會自動存，要按「儲存」；「清除」可以回到留白 */
   const DF={deliver:["dlx_","deliver","送保單時間"],appt:["apx_","appt","下次見面時間"],sign:["sd_","signDate","簽收日"],rider:["rdx_","riderDate","複查日"]};
@@ -1415,9 +1417,10 @@ function renderClient(id){
   view.querySelectorAll("[data-rideradd]").forEach(b=>b.onclick=()=>{const f=state.followups.find(x=>x.id===b.dataset.rideradd);f.rider=true;save();renderClient(id);});
   view.querySelectorAll("[data-riderdel]").forEach(b=>b.onclick=()=>{const f=state.followups.find(x=>x.id===b.dataset.riderdel);f.rider=false;f.riderDate="";save();renderClient(id);toast("已移除批註／加費提醒");});
   view.querySelectorAll("[data-claimtoggle]").forEach(b=>b.onclick=()=>{const f=state.followups.find(x=>x.id===b.dataset.claimtoggle);f.log=f.log||[];
-    if(f.claimDone){delete f.claimDone;f.nextCheck=ymd(addDays(today(),2));f.log.push({date:ymd(today()),text:"重新開啟"});}
-    else {f.claimDone=ymd(today());f.log.push({date:ymd(today()),text:"理賠完成"});}
-    save();renderClient(id);toast(f.claimDone?"理賠已結案":"已重新開啟，兩天後提醒你檢查");});
+    const cf=CASES[f.type];
+    if(f.claimDone){delete f.claimDone;f.nextCheck=ymd(addDays(today(),cf.wait));f.log.push({date:ymd(today()),text:"重新開啟"});}
+    else {f.claimDone=ymd(today());f.log.push({date:ymd(today()),text:cf.doneL});}
+    save();renderClient(id);toast(f.claimDone?cf.label.replace("追蹤","")+"已結案":"已重新開啟，"+dayWord(cf.wait)+"天後提醒你檢查");});
   const fo=document.getElementById("fuOld"); if(fo) fo.ontoggle=()=>{fuOldOpen=fo.open;};
   view.querySelectorAll("[data-track]").forEach(b=>b.onclick=()=>{const f=state.followups.find(x=>x.id===b.dataset.track);f.track=!f.track;save();renderClient(id);toast(f.track?"已啟動見面後追蹤":"已停止追蹤");});
   view.querySelectorAll("[data-delfu]").forEach(b=>b.onclick=()=>confirmSheet("刪除這筆追蹤？","",()=>{state.followups=state.followups.filter(f=>f.id!==b.dataset.delfu);save();renderClient(id);}));
@@ -1519,9 +1522,10 @@ function bindCommon(){
     if(prev) prev(e);  /* LINE 按鈕：先複製 */
     const f=state.followups.find(x=>x.id===b.dataset.fid), a=b.dataset.claim, t=today();
     f.log=f.log||[];
-    if(a==="done"){f.claimDone=ymd(t); f.log.push({date:ymd(t),text:"理賠完成"});}
-    else {f.nextCheck=ymd(addDays(t,2)); f.log.push({date:ymd(t),text:a==="docs"?"需要補文件":"還在審核"});}
-    save(); setTimeout(()=>{render(); toast(a==="done"?"理賠已結案":"已記錄，"+fmt(addDays(t,2))+" 再提醒你檢查");},250);
+    const cf=CASES[f.type]||CASES.claim;
+    if(a==="done"){f.claimDone=ymd(t); f.log.push({date:ymd(t),text:cf.doneL});}
+    else {f.nextCheck=ymd(addDays(t,cf.wait)); f.log.push({date:ymd(t),text:a==="docs"?(f.type==="svc"?"需要補資料":"需要補文件"):cf.waitL});}
+    save(); setTimeout(()=>{render(); toast(a==="done"?cf.label.replace("追蹤","")+"已結案":"已記錄，"+fmt(addDays(t,cf.wait))+" 再提醒你檢查");},250);
   };});
   view.querySelectorAll("[data-resched]").forEach(b=>b.onclick=()=>reschedSheet(b.dataset.resched,b.dataset.rfield||"appt"));
   view.querySelectorAll("[data-apsave]").forEach(b=>b.onclick=()=>{const v=document.getElementById("ap_"+b.dataset.apsave).value;
@@ -1657,7 +1661,7 @@ function clientSheet(c){
         <div class="inline"><input id="newTag" placeholder="自訂標籤" style="flex:1"><button type="button" class="btn" id="addTag">加入</button></div></div>
       <div class="field"><label for="copp">商機（可不填）</label><textarea id="copp" rows="2" placeholder="例：明年想換車、孩子要出國念書"></textarea></div>
       <div class="field"><label for="cnote">客戶筆記</label><textarea id="cnote" rows="3" placeholder="例：老大明年上小學、喜歡下午聯絡">${esc(c.note||"")}</textarea><span class="hint">疾病、家庭狀況等敏感資訊請寫模糊一點，避免手機遺失時資料外流。例如寫「有體況」「有加費」，細節回公司系統查。</span></div>
-      ${isNew?`<div class="field"><label for="next">剛剛發生什麼事？</label><select id="next"><option value="meet" selected>剛見完客戶</option><option value="">只建檔</option><option value="proposal">剛給完建議書</option><option value="deal">剛成交</option><option value="ip">激發興趣＋給建議書</option><option value="ipd">激發興趣＋給建議書＋簽約</option><option value="claim">辦理賠</option></select></div>
+      ${isNew?`<div class="field"><label for="next">剛剛發生什麼事？</label><select id="next"><option value="meet" selected>剛見完客戶</option><option value="">只建檔</option><option value="proposal">剛給完建議書</option><option value="deal">剛成交</option><option value="ip">激發興趣＋給建議書</option><option value="ipd">激發興趣＋給建議書＋簽約</option><option value="claim">辦理賠</option><option value="svc">保全變更</option></select></div>
       <label class="inline" id="trackF" style="font-size:14px"><input type="checkbox" id="track" style="width:auto"> 有激發興趣（啟動追蹤）</label>
       <div class="field" id="ndF"><label for="nd" id="ndL">日期</label><input id="nd" type="date" value="${ymd(today())}" max="${ymd(today())}"></div>
       <div id="topicF" hidden>${topicPick("ntopic","")}</div>
@@ -1673,7 +1677,7 @@ function clientSheet(c){
     bdu.onchange=syncBdu; syncBdu();
     bindDealOpts("n"); bindTopicPick("ntopic");
     const syncTopicF=()=>{const nv=document.getElementById("next"); if(!nv) return; const v=nv.value;
-      document.getElementById("topicF").hidden=!v||v==="claim"||(v==="meet"&&!document.getElementById("track").checked);};
+      document.getElementById("topicF").hidden=!v||!!CASES[v]||(v==="meet"&&!document.getElementById("track").checked);};
     if(document.getElementById("track")) document.getElementById("track").addEventListener("change",syncTopicF);
     setTimeout(syncTopicF,0);
     const sp=document.getElementById("sp");
@@ -1681,7 +1685,7 @@ function clientSheet(c){
     const curStage=()=>{const b=sp.querySelector('[aria-pressed="true"]');return b?b.dataset.stage:"";};
     sp.querySelectorAll("[data-stage]").forEach(b=>b.onclick=()=>{setStage(b.dataset.stage);document.getElementById("spErr").textContent="";});
     const nx=document.getElementById("next"); if(nx) nx.onchange=()=>{const bt=baseType(nx.value), im=IMPLIED[bt]; if(im&&(!curStage()||STAGE_RANK[im]>STAGE_RANK[curStage()])) setStage(im);document.getElementById("itemF").hidden=!nx.value;document.getElementById("ndF").hidden=!nx.value;document.getElementById("premF").hidden=bt!=="deal";document.getElementById("dealF").hidden=bt!=="deal";document.getElementById("trackF").hidden=nx.value!=="meet";syncTopicF();
-      const cl=nx.value==="claim"; document.getElementById("ndL").textContent=cl?"送件日期":"日期"; document.getElementById("itemL").textContent=cl?"理賠項目":"方案名稱（可不填）"; document.getElementById("item").placeholder=cl?"例：住院醫療理賠":"例：醫療險";};
+      const cf=CASES[nx.value]; document.getElementById("ndL").textContent=cf?"送件日期":"日期"; document.getElementById("itemL").textContent=cf?cf.itemL:"方案名稱（可不填）"; document.getElementById("item").placeholder=cf?cf.ph:"例：醫療險";};
     const tp=document.getElementById("tp");
     const bindTags=()=>tp.querySelectorAll("[data-tag]").forEach(b=>b.onclick=()=>b.setAttribute("aria-pressed",b.getAttribute("aria-pressed")!=="true"));
     bindTags();
@@ -1704,7 +1708,7 @@ function clientSheet(c){
       if(isNew){id=uid();state.clients.push(Object.assign({id,roleClient:true,roleRecruit:false},data));
         const bt=nx?baseType(nx.value):"", nd=document.getElementById("nd")?document.getElementById("nd").value||ymd(today()):ymd(today());
         if(nx&&nx.value){bumpStage(state.clients[state.clients.length-1],bt); state.followups.push(...comboExtras(nx.value,id,nd,document.getElementById("item").value.trim()));}
-        if(nx&&nx.value) state.followups.push({id:uid(),clientId:id,type:bt,topic:nx.value==="claim"?undefined:readTopic("ntopic"),date:document.getElementById("nd").value||ymd(today()),...(nx.value==="claim"?{nextCheck:ymd(addDays(parseD(document.getElementById("nd").value||ymd(today())),2)),log:[]}:{}),item:document.getElementById("item").value.trim(),premium:bt==="deal"?document.getElementById("prem").value.trim():undefined,track:bt==="meet"?document.getElementById("track").checked:undefined,...(bt==="deal"?readDealOpts("n"):{})});
+        if(nx&&nx.value) state.followups.push({id:uid(),clientId:id,type:bt,topic:CASES[nx.value]?undefined:readTopic("ntopic"),date:document.getElementById("nd").value||ymd(today()),...(CASES[nx.value]?{nextCheck:ymd(addDays(parseD(document.getElementById("nd").value||ymd(today())),CASES[nx.value].first)),log:[]}:{}),item:document.getElementById("item").value.trim(),premium:bt==="deal"?document.getElementById("prem").value.trim():undefined,track:bt==="meet"?document.getElementById("track").checked:undefined,...(bt==="deal"?readDealOpts("n"):{})});
       }else{Object.assign(c,data);id=c.id;}
       save();closeSheet();if(isNew) goClientList(); else openClient=id;render();toast((isNew?"已新增客戶":"已更新")+(masked?"，姓名已自動遮罩為 "+name:""));
     };
@@ -1744,6 +1748,18 @@ const PAY_TPL="{name}你好，提醒你一下，你的{item}保費會在{date}�
 const RIDER_NOTE="\n另外提醒你，醫療附約是一年一約，保費會隨年齡調整，今年的保費可能會比去年高一些。";
 const PROMO_TPL="{name}你好，提醒你一下，你的{item}有健康優惠：每年做健檢或打疫苗，把證明交給我，下一年的保費就能打折。今年還沒做的話，記得在{date}前完成，證明拍照傳給我就可以囉！";
 const RIDER_TPL="{name}你好，你的{item}當初有批註或加費，現在已經可以申請複查了，我先幫你確認需要準備的資料，再跟你約時間處理，看看能不能幫你拿掉。";
+/* 理賠、保全變更：送件後定期檢查進度，直到辦完 */
+const SVC_TPL={
+  docs:"{name}你好，跟你說一下保全變更的進度：保險公司需要補一些資料（需要補：　　），準備好跟我說，我來幫你送件。",
+  done:"{name}你好，跟你報告，你申請的{item}已經辦好了。之後如果收到保險公司寄來的變更通知，再麻煩你看一下內容，有任何問題隨時跟我說！"
+};
+const CASES={
+  claim:{label:"理賠追蹤",title:"辦理賠",itemL:"理賠項目",ph:"例：住院醫療理賠",first:2,wait:2,waitL:"還在審核",doneL:"理賠完成",tpl:()=>CLAIM_TPL,
+    tip:"先查一下理賠進度：需要補文件就通知客戶；理賠完成就跟客戶報告；還在審核就兩天後再看。"},
+  svc:{label:"保全變更",title:"保全變更",itemL:"變更項目",ph:"例：變更受益人、地址、繳費方式",first:3,wait:7,waitL:"還在處理",doneL:"變更完成",tpl:()=>SVC_TPL,
+    tip:"先查一下保全變更的進度：需要補資料就通知客戶；辦好了就跟客戶報告；還在處理就七天後再看。"}
+};
+function dayWord(n){return n===2?"兩":n===3?"三":n===7?"七":String(n)}
 const CLAIM_TPL={
   docs:"{name}你好，跟你說一下理賠進度：保險公司需要補一些文件（需要補：　　），準備好跟我說，我來幫你送件。",
   done:"{name}你好，跟你報告，你的{item}已經理賠完成了，款項會匯到你指定的帳戶，入帳後再麻煩你確認一下，有任何問題隨時跟我說！"
@@ -1773,18 +1789,19 @@ function reschedSheet(fid,field){
     document.getElementById("rsCancel").onclick=()=>{f[field]=""; save(); closeSheet(); render(); toast("已取消這次"+what);};
   });
 }
-function claimSheet(clientId){
-  openSheet(`<h3>辦理賠</h3>
+function claimSheet(clientId,type){
+  const cf=CASES[type||"claim"]; type=type||"claim";
+  openSheet(`<h3>${cf.title}</h3>
     <form id="cfm" style="display:flex;flex-direction:column;gap:14px">
-      <div class="field"><label for="ci">理賠項目</label><input id="ci" placeholder="例：住院醫療理賠"></div>
+      <div class="field"><label for="ci">${cf.itemL}</label><input id="ci" placeholder="${cf.ph}"></div>
       <div class="field"><label for="cd">送件日期</label><input id="cd" type="date" value="${ymd(today())}" max="${ymd(today())}"></div>
-      <p class="note" style="margin:0">每 2 天提醒檢查進度</p>
+      <p class="note" style="margin:0">${cf.first===cf.wait?"每 "+cf.wait+" 天提醒檢查進度":cf.first+" 天後提醒檢查進度，還在處理的話之後每 "+cf.wait+" 天再提醒"}</p>
       <div class="actions"><button type="button" class="btn" data-close>取消</button><button class="btn primary" type="submit">開始追蹤</button></div>
     </form>`,()=>{
     document.getElementById("cfm").onsubmit=e=>{e.preventDefault();
       const d=document.getElementById("cd").value; if(!d) return toast("請選擇送件日期");
-      state.followups.push({id:uid(),clientId,type:"claim",date:d,item:document.getElementById("ci").value.trim(),nextCheck:ymd(addDays(parseD(d),2)),log:[]});
-      save();closeSheet();goClientList();render();toast(fmt(addDays(parseD(d),2))+" 會提醒你檢查理賠進度");};
+      state.followups.push({id:uid(),clientId,type,date:d,item:document.getElementById("ci").value.trim(),nextCheck:ymd(addDays(parseD(d),cf.first)),log:[]});
+      save();closeSheet();goClientList();render();toast(fmt(addDays(parseD(d),cf.first))+" 會提醒你檢查"+(type==="svc"?"保全變更":"理賠")+"進度");};
   });
 }
 /* 組合選項：激發興趣＋建議書（只跑建議書追蹤）、激發興趣＋建議書＋簽約（只跑成交追蹤） */
