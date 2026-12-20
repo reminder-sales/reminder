@@ -283,7 +283,7 @@ const DEFAULT_SETTINGS={
   riderLead:14,
   fundDays:10,
   dealSteps:[
-    {day:1,title:"整理這次買了什麼",tip:"把商品、保費、等待期寫清楚，客戶安心，也減少日後誤會。",tpl:"{name}你好，恭喜你規劃了新的保障！幫你整理這次規劃的內容：\n・商品：{item}\n・保費：{premium}\n・等待期：{waits}{monthly}{health}\n等待期過後保障就完整生效，到時候我會再提醒你。有任何問題隨時問我！"},
+    {day:1,title:"整理這次買了什麼",tip:"把方案、保費、等待期寫清楚，客戶安心，也減少日後誤會。",tpl:"{name}你好，恭喜你規劃了新的保障！幫你整理這次規劃的內容：\n・方案：{item}\n・保費：{premium}\n・等待期：{waits}{monthly}{health}\n等待期過後保障就完整生效，到時候我會再提醒你。有任何問題隨時問我！"},
     {day:7,title:"查核保進度：有照會就主動聯絡，保單下來就約簽收",tip:"先查核保進度，再選一則傳：有照會就說明要補什麼；保單核發了就約時間簽收。",
      alts:[{label:"有照會",tpl:"{name}你好，保險公司那邊有一些資料想再跟你確認（照會內容：　　），我先幫你整理好需要準備的東西。方便的話我們約個時間處理，越快補件，保單就越快下來。"},
            {label:"約簽收",tpl:"{name}你好，好消息！你的{item}保單已經核發下來了，想約時間把保單送過去給你簽收，順便花 15 分鐘說明理賠怎麼申請。{next1}或{next2}哪天方便呢？"}]},
@@ -685,7 +685,7 @@ function buildTasks(){
     const sg=effSign(f), key="fd:f:"+f.id+":"+sg; if(state.done[key]) continue;
     const due=addDays(parseD(sg),S.fundDays);
     out.push({key,type:"fund",c,due,target:due,item:f.item,amount:f.amount,tip:"順便說明第一次配息大約什麼時候入帳、怎麼查詢。",
-      detail:(f.item||"月配息商品")+" · 月配息"+(f.amount?" 每月約 "+f.amount:"")+" · "+fmtY(parseD(sg))+" 簽收後第 "+S.fundDays+" 天"});
+      detail:(f.item||"月配息方案")+" · 月配息"+(f.amount?" 每月約 "+f.amount:"")+" · "+fmtY(parseD(sg))+" 簽收後第 "+S.fundDays+" 天"});
   }
   /* 保單欄位已拿掉：舊的保單資料保留，但不再產生週年／批註加費／保單月配息提醒 */
   for(const p of (POLICY_REMINDERS?state.policies:[])){
@@ -1106,7 +1106,7 @@ function renderOpps(){
     ${newsHTML()}
     <form class="card" id="oppF">
       <h2>早會商機筆記</h2>
-      <div class="field"><label for="oppT">今天早會聽到什麼商機？</label><textarea id="oppT" rows="3" placeholder="例：下個月起某商品停售，有小孩的客戶可以先規劃教育金"></textarea></div>
+      <div class="field"><label for="oppT">今天早會聽到什麼商機？</label><textarea id="oppT" rows="3" placeholder="例：下個月起某方案停售，有小孩的客戶可以先規劃教育金"></textarea></div>
       <div class="field"><label>適合的客戶標籤</label>
         <div class="tagpick" id="oppTags">${state.settings.tags.map(x=>`<button type="button" data-tag="${esc(x)}" aria-pressed="false">${esc(x)}</button>`).join("")}</div></div>
       <div class="inline"><input id="oppD" type="date" value="${ymd(t)}" aria-label="日期" style="flex:1;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px"><button class="btn primary" type="submit">記下來</button></div>
@@ -1351,7 +1351,7 @@ function renderClient(id){
     </section>
     <section class="section"><h2>客戶資料</h2><div class="card">
       <div class="field"><label for="iOpp">商機</label><textarea id="iOpp" rows="2" placeholder="例：明年想換車、孩子要出國念書、考慮買房">${esc(c.opp||"")}</textarea>
-        <span class="hint">商品or切入點</span></div>
+        <span class="hint">方案or切入點</span></div>
       <div class="field"><label for="iNote">客戶筆記</label><textarea id="iNote" rows="3" placeholder="例：老大明年上小學、喜歡下午聯絡">${esc(c.note||"")}</textarea>
         <span class="hint">疾病、家庭狀況等敏感資訊請寫模糊一點，避免手機遺失時資料外流。例如寫「有體況」「有加費」，細節回公司系統查。</span></div>
       <div class="field"><label>標籤</label>
@@ -1480,7 +1480,7 @@ function renderSettings(){
       <div class="actions"><button class="btn primary" type="submit">儲存標籤</button></div>
     </form>
     <div class="card">
-      <h2>名單與方案</h2>
+      <h2>名單與付費</h2>
       <p class="note" style="margin:0">目前名單 <b>${peopleCount()}</b> 人（客戶＋增員，同一人只算一次）。${licValid()?"已啟用付費版，有效到 "+esc(state.license.exp)+"。":"免費版上限 "+FREE_LIMIT+" 人。"}</p>
       <div class="field" style="margin-top:10px"><label for="licSet">${licValid()?"更新啟用碼":"輸入啟用碼"}</label><textarea id="licSet" rows="2" placeholder="貼上啟用碼" autocomplete="off" spellcheck="false"></textarea><span class="hint" id="licSetErr"></span></div>
       <div class="actions"><button class="btn" id="licSetGo">啟用</button></div>
@@ -1661,7 +1661,7 @@ function clientSheet(c){
       <label class="inline" id="trackF" style="font-size:14px"><input type="checkbox" id="track" style="width:auto"> 有激發興趣（啟動追蹤）</label>
       <div class="field" id="ndF"><label for="nd" id="ndL">日期</label><input id="nd" type="date" value="${ymd(today())}" max="${ymd(today())}"></div>
       <div id="topicF" hidden>${topicPick("ntopic","")}</div>
-      <div class="field" id="itemF"><label for="item" id="itemL">商品名稱（可不填）</label><input id="item" placeholder="例：醫療險"></div>
+      <div class="field" id="itemF"><label for="item" id="itemL">方案名稱（可不填）</label><input id="item" placeholder="例：醫療險"></div>
       <div class="field" id="premF" hidden><label for="prem">保費</label><input id="prem" placeholder="例：年繳 36,000 元"></div>
       <div id="dealF" hidden>${dealOptsHTML("n")}</div>`:""}
       <div class="actions"><button type="button" class="btn" data-close>取消</button><button class="btn primary" type="submit">儲存</button></div>
@@ -1681,7 +1681,7 @@ function clientSheet(c){
     const curStage=()=>{const b=sp.querySelector('[aria-pressed="true"]');return b?b.dataset.stage:"";};
     sp.querySelectorAll("[data-stage]").forEach(b=>b.onclick=()=>{setStage(b.dataset.stage);document.getElementById("spErr").textContent="";});
     const nx=document.getElementById("next"); if(nx) nx.onchange=()=>{const bt=baseType(nx.value), im=IMPLIED[bt]; if(im&&(!curStage()||STAGE_RANK[im]>STAGE_RANK[curStage()])) setStage(im);document.getElementById("itemF").hidden=!nx.value;document.getElementById("ndF").hidden=!nx.value;document.getElementById("premF").hidden=bt!=="deal";document.getElementById("dealF").hidden=bt!=="deal";document.getElementById("trackF").hidden=nx.value!=="meet";syncTopicF();
-      const cl=nx.value==="claim"; document.getElementById("ndL").textContent=cl?"送件日期":"日期"; document.getElementById("itemL").textContent=cl?"理賠項目":"商品名稱（可不填）"; document.getElementById("item").placeholder=cl?"例：住院醫療理賠":"例：醫療險";};
+      const cl=nx.value==="claim"; document.getElementById("ndL").textContent=cl?"送件日期":"日期"; document.getElementById("itemL").textContent=cl?"理賠項目":"方案名稱（可不填）"; document.getElementById("item").placeholder=cl?"例：住院醫療理賠":"例：醫療險";};
     const tp=document.getElementById("tp");
     const bindTags=()=>tp.querySelectorAll("[data-tag]").forEach(b=>b.onclick=()=>b.setAttribute("aria-pressed",b.getAttribute("aria-pressed")!=="true"));
     bindTags();
@@ -1851,7 +1851,7 @@ function followupSheet(clientId,type){
         <div class="field"><label for="fopp">可能的商機（可以修改，會存進商機欄）</label><textarea id="fopp" rows="2"></textarea></div>
       </div>`:""}
       <div id="ftopicW" ${isMeet?"hidden":""}>${topicPick("ftopic","")}</div>
-      <div class="field"><label for="fi">商品名稱${isMeet?"（可不填）":""}</label><input id="fi" placeholder="例：實支實付醫療險"></div>
+      <div class="field"><label for="fi">方案名稱${isMeet?"（可不填）":""}</label><input id="fi" placeholder="例：實支實付醫療險"></div>
       ${type==="deal"?`<div class="field"><label for="fp">保費</label><input id="fp" placeholder="例：年繳 36,000 元"></div>`:""}
       ${isMeet?"":`<div class="field"><label for="fd">日期</label><input id="fd" type="date" value="${ymd(today())}"></div>`}
       ${isMeet?`<label class="inline" style="font-size:14px"><input type="checkbox" id="ftrack" style="width:auto"> 有激發興趣（啟動追蹤）</label>`:""}
@@ -1911,7 +1911,7 @@ function policySheet(clientId,p){
       <div class="field" id="rvF" ${p.rider==="none"?"hidden":""}><label for="pv">可申請複查（拿掉批註/加費）日期</label>
         <input id="pv" type="date" value="${esc(p.reviewDate)}">
         <div class="actions"><button type="button" class="btn small" data-plus="6">生效後半年</button><button type="button" class="btn small" data-plus="12">生效後 1 年</button><button type="button" class="btn small" data-plus="24">生效後 2 年</button></div></div>
-      <label class="inline" style="font-size:14px;font-weight:700"><input type="checkbox" id="pm" ${p.monthly?"checked":""} style="width:auto"> 月配息類型商品</label>
+      <label class="inline" style="font-size:14px;font-weight:700"><input type="checkbox" id="pm" ${p.monthly?"checked":""} style="width:auto"> 月配息類型方案</label>
       <div class="field" id="pmF" ${p.monthly?"":"hidden"}><label for="ps">保單簽收日</label><input id="ps" type="date" value="${esc(p.signDate||"")}">
         <span class="hint">簽收後第 ${state.settings.fundDays} 天提醒你告訴客戶基金已經進場</span></div>
       <div class="field"><label for="pno">備註（例：需附健檢報告）</label><textarea id="pno" rows="2">${esc(p.note)}</textarea><span class="hint">疾病、家庭狀況等敏感資訊請寫模糊一點，避免手機遺失時資料外流。例如寫「有體況」「有加費」，細節回公司系統查。</span></div>
