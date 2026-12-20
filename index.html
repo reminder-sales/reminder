@@ -1480,7 +1480,7 @@ function renderSettings(){
       <div class="actions"><button class="btn primary" type="submit">儲存標籤</button></div>
     </form>
     <div class="card">
-      <h2>名單與付費</h2>
+      <h2>訂閱方案</h2>
       <p class="note" style="margin:0">目前名單 <b>${peopleCount()}</b> 人（客戶＋增員，同一人只算一次）。${licValid()?"已啟用付費版，有效到 "+esc(state.license.exp)+"。":"免費版上限 "+FREE_LIMIT+" 人。"}</p>
       <div class="field" style="margin-top:10px"><label for="licSet">${licValid()?"更新啟用碼":"輸入啟用碼"}</label><textarea id="licSet" rows="2" placeholder="貼上啟用碼" autocomplete="off" spellcheck="false"></textarea><span class="hint" id="licSetErr"></span></div>
       <div class="actions"><button class="btn" id="licSetGo">啟用</button></div>
