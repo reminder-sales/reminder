@@ -889,10 +889,10 @@ function tagsHTML(c){const t=c.tags||[];return t.length?`<div class="ctags">${t.
 /* 統計週期：每月 25 日起算，到下個月 24 日 */
 function periodStart(d){return d.getDate()>=25?new Date(d.getFullYear(),d.getMonth(),25):new Date(d.getFullYear(),d.getMonth()-1,25)}
 /* ---------- 活動量統計 ----------
-   見面次數：見面、遞建議書、簽約、辦理賠都算見面；同一位客戶同一天只算 1 次
+   見面次數：見面、遞建議書、簽約、辦理賠、保全變更都算見面；同一位客戶同一天只算 1 次
    有興趣／建議書／簽約：直接算次數（同一人兩次就算 2）
    重複見面：同一期內第 2 次以後見同一位客戶，不管那次有沒有進展 */
-const VISIT_TYPES=["meet","proposal","deal","claim"];  /* 辦理賠一定會見面，也算見面 */
+const VISIT_TYPES=["meet","proposal","deal","claim","svc"];  /* 辦理賠、保全變更都會見面，也算見面 */
 function metrics(st,en){
   const fs=state.followups.filter(f=>{const d=parseD(f.date);return d>=st&&d<en&&client(f.clientId);});
   const vis=fs.filter(f=>VISIT_TYPES.includes(f.type));
@@ -998,7 +998,7 @@ function renderStats(){
     <button class="backlink" id="back">‹ 返回</button>
     <div class="inline" style="justify-content:space-between"><h2>${Y} 年活動量</h2>
       <div class="seg"><button id="yPrev" aria-label="上一年">‹ ${Y-1}</button>${Y<cur.Y?`<button id="yNext" aria-label="下一年">${Y+1} ›</button>`:""}</div></div>
-    <details class="calc"><summary>計算方式 ›</summary><p class="note" style="margin:6px 0 0">每個月從前一個月 25 日算到當月 24 日，例如「12 月」是 11/25～12/24。季的數字是從今天往前推 90 天。見面、遞建議書、簽約、辦理賠都算見面，同一位客戶同一天只算 1 次；有興趣、建議書、簽約直接算次數。重複見面：同一期內第 2 次以後再見同一位客戶，不管那次有沒有進展都算。過度拜訪：同一期內見同一位客戶 4 次以上，而且 45 天內沒有成交；佔比 = 這些客戶的見面次數 ÷ 總見面次數，建議 15% 以下。轉換率的分母都是見面次數：興趣率 = 有興趣次數 ÷ 見面次數、建議書率 = 建議書次數 ÷ 見面次數、成交率 = 簽約件數 ÷ 見面次數。</p></details>
+    <details class="calc"><summary>計算方式 ›</summary><p class="note" style="margin:6px 0 0">每個月從前一個月 25 日算到當月 24 日，例如「12 月」是 11/25～12/24。季的數字是從今天往前推 90 天。見面、遞建議書、簽約、辦理賠、保全變更都算見面，同一位客戶同一天只算 1 次；有興趣、建議書、簽約直接算次數。重複見面：同一期內第 2 次以後再見同一位客戶，不管那次有沒有進展都算。過度拜訪：同一期內見同一位客戶 4 次以上，而且 45 天內沒有成交；佔比 = 這些客戶的見面次數 ÷ 總見面次數，建議 15% 以下。轉換率的分母都是見面次數：興趣率 = 有興趣次數 ÷ 見面次數、建議書率 = 建議書次數 ÷ 見面次數、成交率 = 簽約件數 ÷ 見面次數。</p></details>
     ${(()=>{const t=today(), [ms,me]=monthRange(cur.Y,cur.mo), [qs,qe]=last90(0), m=metrics(ms,me), qm=metrics(qs,qe);
       return `<div class="rates">${rateRow("本月",m,md(ms)+"～"+md(new Date(me-864e5)))}${rateRow("近 90 天",qm,md(qs)+"～"+md(new Date(qe-864e5)))}</div>`;})()}
     ${recruitStatsHTML(months)}
