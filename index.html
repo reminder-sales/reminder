@@ -522,7 +522,32 @@ const RFLOWS={
 };
 function isRecruit(c){return !!(c&&c.roleRecruit)}
 function isClientRole(c){return !!(c&&c.roleClient)}
-function flow(type){const S=state.settings;
+/* 2026-12-23 起套用新版見面／建議書／成交追蹤流程；此日期之前的舊紀錄沿用原本流程，避免舊客戶重新跳出提醒 */
+const FLOW_V2_FROM="2026-12-23";
+const LEGACY_STEPS={
+  meet:[
+    {day:0,title:"當天晚上：整理今天的三個重點",tip:"只寫他說的，不寫你要賣的。",tpl:"{name}你好，今天謝謝你撥時間！今天聊到的三個重點，我整理給你：\n1. \n2. \n3. "},
+    {day:3,title:"傳一個他沒問、但用得到的資訊",tip:"找一則跟他提過的事有關的新聞，附上連結一起傳。",tpl:"{name}你好，上次我們聊到{topics}，{newsIntro}，方向跟我們那天討論的差不多，你有空可以看看"},
+    {day:5,call:true,title:"打電話約訪",tip:"直接打電話約見面時間。沒接的話，傳下面這則留言請他回撥就好。",tpl:"{name}你好，剛剛打給你沒接到，你有空再回撥給我就好～"}
+  ],
+  proposal:[
+    {day:1,title:"確認收到，幫他抓重點",tip:"確認他看得懂，不催決定。把建議書濃縮成三句話。",tpl:"{name}你好，昨天的建議書我幫你整理成三個重點：\n1. 保障什麼：\n2. 每年保費：\n3. 跟你擔心的事有什麼關係：\n有看不懂的地方都可以直接問我。"},
+    {day:2,title:"分享一個真實案例",tip:"用故事讓保障變具體，不要用數字壓人。案例記得去識別化。",tpl:"{name}你好，分享一個之前客戶的經驗，狀況跟你關心的很像，給你參考：\n（案例）"},
+    {day:3,title:"分享一則新聞",tip:"找一則跟他提過的事有關的新聞，附上連結一起傳。",tpl:"{name}你好，上次我們聊到{topics}，{newsIntro}，方向跟我們那天討論的差不多，你有空可以看看"},
+    {day:4,title:"問一個回一句話就好的問題",tip:"給選項，回得越短越容易回。",tpl:"{name}你好，想請教一下，看完建議書，你覺得最需要再調整的是保費、保額，還是繳費年期？"},
+    {day:5,title:"約時間定案：給兩個時間",tip:"給兩個時間，不問要不要。只要 10 分鐘，降低壓力。",tpl:"{name}你好，建議書如果有想調整的地方，我們可以一起確認。{next1}或{next2}晚上，哪天方便給我 10 分鐘？"}
+  ],
+  deal:[
+    {day:1,title:"整理這次買了什麼",tip:"把方案、保費、等待期寫清楚，客戶安心，也減少日後誤會。",tpl:"{name}你好，恭喜你規劃了新的保障！幫你整理這次規劃的內容：\n・方案：{item}\n・保費：{premium}\n・等待期：{waits}{monthly}{health}\n等待期過後保障就完整生效，到時候我會再提醒你。有任何問題隨時問我！"},
+    {day:7,title:"查核保進度：有照會就主動聯絡，保單下來就約簽收",tip:"先查核保進度，再選一則傳：有照會就說明要補什麼；保單核發了就約時間簽收。",
+     alts:[{label:"有照會",tpl:"{name}你好，保險公司那邊有一些資料想再跟你確認（照會內容：　　），我先幫你整理好需要準備的東西。方便的話我們約個時間處理，越快補件，保單就越快下來。"},
+           {label:"約簽收",tpl:"{name}你好，好消息！你的{item}保單已經核發下來了，想約時間把保單送過去給你簽收，順便花 15 分鐘說明理賠怎麼申請。{next1}或{next2}哪天方便呢？"}]},
+    {day:30,title:"軟性關懷",tip:"不談保險，聊天氣、生活或他提過的事。",tpl:"{name}你好，最近天氣變化比較大，要多注意身體喔！最近有沒有去哪裡走走？"},
+    {day:90,title:"軟性關懷",tip:"不談保險，從他的標籤和筆記找話題。",tpl:"{name}你好，好一陣子沒聊了，最近好嗎？上次聽你說（他提過的事），後來怎麼樣了呢？"}
+  ]
+};
+function flow(type,date){const S=state.settings;
+  if(date&&date<FLOW_V2_FROM&&LEGACY_STEPS[type]) return LEGACY_STEPS[type];
   if(RFLOWS[type]) return RFLOWS[type];
   if(type==="meet") return S.meetSteps;
   if(type==="proposal") return S.proposalSteps;
@@ -604,7 +629,7 @@ function buildTasks(){
     const grp=dealGroup(f), many=grp.length>1, join=(k,sep)=>grp.map(g=>g[k]).filter(Boolean).join(sep);
     const grpTopics=many?[...new Set(grp.flatMap(g=>topicsOf(g.topic)))]:[];
     const fx=many?Object.assign({},f,{item:join("item","、"),premium:join("premium","；"),monthly:grp.some(g=>g.monthly),amount:join("amount","＋"),health:grp.some(g=>g.health),...(grpTopics.length?{topic:grpTopics}:{})}):f;
-    const steps=flow(f.type).filter(st=>!st.silent);
+    const steps=flow(f.type,f.date).filter(st=>!st.silent);
     const base=parseD(f.date);
     steps.forEach((st,i)=>{
       const n=st.day, key="fu:"+f.id+":"+n; if(state.done[key]) return;
@@ -615,12 +640,12 @@ function buildTasks(){
     });
   }
   /* 打完約訪電話隔天：填預定見面時間；排好後當天提醒 */
-  const callStep=S.meetSteps.find(st=>st.call);
   for(const f of state.followups){
     const hasAppt=(f.type==="meet"&&f.track)||(f.type==="proposal"&&!f.noTrack);  /* 有興趣、給了建議書都可以填下次見面 */
     if(!hasAppt) continue;
     const c=client(f.clientId); if(!c) continue;
-    const doneTs=f.type==="meet"&&callStep&&!state.skipped["fu:"+f.id+":"+callStep.day]&&state.done["fu:"+f.id+":"+callStep.day];
+    const callStep=f.type==="meet"?flow(f.type,f.date).find(st=>st.call):null;
+    const doneTs=callStep&&!state.skipped["fu:"+f.id+":"+callStep.day]&&state.done["fu:"+f.id+":"+callStep.day];
     if(!f.appt&&doneTs&&!state.done["ap:"+f.id]&&!supersededBy(f)){
       const called=new Date(doneTs); called.setHours(0,0,0,0);
       let due=addDays(called,1); if(f.apptSnooze&&parseD(f.apptSnooze)>due) due=parseD(f.apptSnooze);
@@ -1329,7 +1354,7 @@ function renderClient(id){
     </div>
     <section class="section"><div class="inline" style="justify-content:space-between"><h2>追蹤流程</h2></div>
       <div class="actions"><button class="btn" data-addfu="meet">＋ 剛見完客戶</button><button class="btn" data-addfu="proposal">＋ 剛給建議書</button><button class="btn" data-addfu="deal">＋ 剛成交</button><button class="btn" data-addfu="ip">＋ 興趣＋建議書</button><button class="btn" data-addfu="ipd">＋ 興趣＋建議書＋簽約</button><button class="btn" data-addfu="claim">＋ 辦理賠</button><button class="btn" data-addfu="svc">＋ 保全變更</button></div>
-      ${fuListHTML(fus,f=>{if(CASES[f.type]) return claimCardHTML(f);const steps=flow(f.type);const base=parseD(f.date);
+      ${fuListHTML(fus,f=>{if(CASES[f.type]) return claimCardHTML(f);const steps=flow(f.type,f.date);const base=parseD(f.date);
         return `<div class="card" style="gap:8px"><div class="row1 inline" style="flex-wrap:wrap"><span class="chip" style="--tc:${TYPES[f.type].color};color:var(--tc);border-color:var(--tc)">${f.type==="meet"&&!f.track?(f.interest?"見面紀錄（有興趣）":"見面紀錄"):f.noTrack?"建議書紀錄":TYPES[f.type].label}</span><b>${esc(f.item||"")}</b>${topicsOf(f.topic).map(k=>`<span class="ctag">${TOPICS[k]}</span>`).join("")}${f.type==="deal"&&(f.cases||1)>1?`<span class="ctag">${f.cases} 件</span>`:""}${f.health?`<span class="ctag" style="background:var(--warn-bg);color:var(--c-rider)">有體況</span>`:""}${f.premium?`<span class="detail">保費 ${esc(f.premium)}</span>`:""}<span style="margin-left:auto;font-family:var(--f-num);font-size:12px;color:var(--muted)">${fmtY(base)}</span></div>
         ${(()=>{const g=supersededBy(f);return g&&!(f.type==="meet"&&!f.track)?`<div class="detail" style="font-weight:700">${fmt(parseD(g.date)).replace(/（.）/,"")} 已進到「${{meet:"見面",proposal:"建議書",deal:"成交"}[g.type]}」，這個追蹤已停止</div>`:"";})()}
         ${f.noTrack?`<div class="detail">只記錄給建議書，追蹤以成交為主</div><div class="actions"><button class="btn small danger" data-delfu="${f.id}">刪除</button></div></div>`:f.type==="meet"&&!f.track?`<div class="detail">${f.interest?"有激發興趣，":""}只記錄見面，沒有啟動追蹤</div><div class="actions"><button class="btn small" data-track="${f.id}">啟動見面後追蹤</button><button class="btn small danger" data-delfu="${f.id}">刪除</button></div></div>`:`
